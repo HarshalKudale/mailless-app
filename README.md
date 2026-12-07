@@ -52,6 +52,9 @@ git tag v0.2.0 && git push origin v0.2.0
 It needs two repository secrets: `ANDROID_KEYSTORE_BASE64` (a PKCS12 keystore with the alias `mailless`) and
 `ANDROID_KEYSTORE_PASSWORD`. Keep a backup of the keystore: without it, no new version can update an installed one.
 
+The Android build number is the workflow's run number. Renaming or recreating `release.yml` restarts it at 1, and phones
+refuse an update with a lower number, so add an offset to it if you ever do that.
+
 If you fork this, change the application ID in `android/app/build.gradle.kts` and use your own key.
 
 ## Tests
