@@ -3,8 +3,9 @@
 The phone app for [MailLess](https://github.com/HarshalKudale/mailless), a self-hosted inbox for contact forms and webhooks
 on Cloudflare Workers.
 
-Enter your dashboard's address, sign in with the dashboard password, and you have the same mail, inbox settings, insights
-and account settings as the web dashboard. It calls your Worker's `/api/admin/*` routes, so there is nothing extra to deploy.
+Sign in to **MailLess Cloud** with your email and password, or choose **Use my own server** and enter the address and password of
+your own instance. Either way you get the same mail, inbox settings, insights and account settings as the web dashboard. The
+app calls the Worker's `/api/admin/*` routes, so a self-hosted instance needs nothing extra deployed.
 
 ## Install (Android)
 
@@ -12,14 +13,24 @@ Download an APK from the [latest release](https://github.com/HarshalKudale/maill
 phone. Android asks you to allow installs from your browser the first time. Most phones want the `arm64-v8a` file; the
 `universal` one works on all of them.
 
-You need a MailLess instance first.
+Nothing to set up for MailLess Cloud. For your own server you need a MailLess instance first.
 
 ## Signing in
+
+**MailLess Cloud** (the first screen). Enter your email and password. *Create an account* and *Forgot password?* open the
+website, which mails a link for setting the password; an account made there with Google gets one the same way. The app
+signs in as the website does and keeps the session cookie in the platform's secure storage, not the password. The session
+ends after 7 days, so you sign in again weekly. Google sign-in isn't in the app yet.
+
+**Your own server** (second choice, under *Use my own server*):
 
 - The address must be `https://`. Plain `http://` is accepted only for `localhost` and local-network addresses.
 - The password isn't stored. The app keeps the session cookie in the platform's secure storage, and the Worker ends a
   session after 7 days, so you sign in again weekly.
 - Instances behind **Cloudflare Access** aren't supported yet.
+
+Point the app at another deployment (a local `wrangler dev`, say) with
+`flutter run --dart-define=CLOUD_URL=http://10.0.2.2:8787`.
 
 ## Not in the app
 

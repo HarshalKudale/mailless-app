@@ -4,7 +4,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'api/client.dart';
 import 'api/models.dart';
 
-enum Stage { loading, connect, unreachable, setup, login, ready }
+/// `welcome` is the first screen: sign in to MailLess Cloud, or choose your own server.
+enum Stage { loading, welcome, connect, unreachable, setup, login, ready }
 
 /// Small key/value store, so tests don't need the platform's keychain.
 abstract class Vault {
@@ -34,19 +35,25 @@ class SecureVault implements Vault {
 
 const _urlKey = 'server_url';
 const _cookieKey = 'session_cookie';
+const _kindKey = 'server_kind'; // 'cloud' or 'self'
 
 /// Which instance we're on, whether we're signed in, and the data every screen shares.
 class AppState extends ChangeNotifier {
   AppState({
     this.vault = const SecureVault(),
     this.clientFactory = ApiClient.new,
+    this.cloudAddress = cloudUrl,
   });
 
   final Vault vault;
   final ApiClient Function(String baseUrl, {String? cookie}) clientFactory;
+  final String cloudAddress;
 
   Stage stage = Stage.loading;
   String? serverUrl;
+
+  /// Signed in to MailLess Cloud, as opposed to an instance of your own.
+  bool isCloud = false;
   String? problem;
   ApiClient? _client;
   ApiClient get api => _client!;
@@ -64,8 +71,12 @@ class AppState extends ChangeNotifier {
 
   Future<void> start() async {
     serverUrl = await vault.read(_urlKey);
-    if (serverUrl == null) return _go(Stage.connect);
-    _open(serverUrl!, await vault.read(_cookieKey));
+    if (serverUrl == null) return _go(Stage.welcome);
+    // Versions before MailLess Cloud stored only an address: that is a self-hosted instance.
+    isCloud = await vault.read(_kindKey) == 'cloud';
+    final cookie = await vault.read(_cookieKey);
+    if (isCloud && cookie == null) return _go(Stage.welcome);
+    _open(serverUrl!, cookie);
     await checkSession();
   }
 
@@ -79,23 +90,67 @@ class AppState extends ChangeNotifier {
       if (identical(client, _client) && stage == Stage.ready) {
         _forgetData();
         problem = 'Your session ended. Sign in again.';
-        _go(Stage.login);
+        _go(isCloud ? Stage.welcome : Stage.login);
       }
     };
     _client = client;
   }
 
+  /// From the welcome screen to the address box.
+  void chooseOwnServer() {
+    problem = null;
+    _go(Stage.connect);
+  }
+
+  /// From the address box back to MailLess Cloud.
+  void chooseCloud() {
+    problem = null;
+    _go(Stage.welcome);
+  }
+
+  /// Signs in to MailLess Cloud the way its website does, and keeps the session
+  /// cookie. Throws [ApiError] if that fails.
+  Future<void> signInToCloud(String email, String password) async {
+    final signIn = clientFactory(cloudAddress);
+    try {
+      await signIn.post('/email/login', {
+        'email': email.trim(),
+        'password': password,
+      }, authRoot);
+    } finally {
+      signIn.close();
+    }
+    final cookie = signIn.cookie;
+    if (cookie == null) {
+      throw ApiError(200, 'sign_in', 'Couldn\'t sign you in. Try again.');
+    }
+    await vault.write(_cookieKey, cookie);
+    await vault.write(_urlKey, cloudAddress);
+    await vault.write(_kindKey, 'cloud');
+    isCloud = true;
+    serverUrl = cloudAddress;
+    _open(cloudAddress, cookie);
+    await _apply(await _session());
+  }
+
   /// Tries an address; only remembered once it answers like a MailLess instance.
   Future<void> connect(String input) async {
     final url = normalizeServerUrl(input);
+    if (url == cloudAddress) {
+      throw const FormatException(
+        'That is MailLess Cloud. Go back and sign in with your email.',
+      );
+    }
     _client?.close();
     _client = null;
     // A cookie belongs to one instance: never carry it to another address.
     await vault.write(_cookieKey, null);
+    isCloud = false;
     _open(url, null);
     final session = await _session();
     serverUrl = url;
     await vault.write(_urlKey, url);
+    await vault.write(_kindKey, 'self');
     await _apply(session);
   }
 
@@ -126,6 +181,17 @@ class AppState extends ChangeNotifier {
     problem = null;
     if (session['mode'] == 'setup') return _go(Stage.setup);
     if (session['authenticated'] == true) return _enter();
+    if (session['mode'] == 'accounts') {
+      if (isCloud) {
+        await vault.write(_cookieKey, null);
+        problem = 'Your session ended. Sign in again.';
+        return _go(Stage.welcome);
+      }
+      // A MailLess Cloud address typed as "your own server": its sign-in is a web page.
+      problem =
+          'That address is a MailLess Cloud service. The app signs in to ${Uri.parse(cloudAddress).host} from its first screen.';
+      return _go(Stage.unreachable);
+    }
     if (session['mode'] == 'access') {
       problem = 'This instance uses Cloudflare Access, which the app can\'t sign in to yet.';
       return _go(Stage.unreachable);
@@ -162,7 +228,7 @@ class AppState extends ChangeNotifier {
     api.cookie = null;
     await vault.write(_cookieKey, null);
     _forgetData();
-    _go(Stage.login);
+    _go(isCloud ? Stage.welcome : Stage.login);
   }
 
   Future<void> forgetServer() async {
@@ -177,10 +243,14 @@ class AppState extends ChangeNotifier {
     _client = null;
     await vault.write(_cookieKey, null);
     await vault.write(_urlKey, null);
+    await vault.write(_kindKey, null);
+    final wasCloud = isCloud;
+    isCloud = false;
     _forgetData();
     problem = null;
-    // serverUrl is kept in memory to prefill the address box.
-    _go(Stage.connect);
+    // serverUrl is kept in memory to prefill the address box, unless it was the cloud's.
+    if (wasCloud) serverUrl = null;
+    _go(wasCloud ? Stage.welcome : Stage.connect);
   }
 
   void _forgetData() {

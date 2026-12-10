@@ -89,6 +89,7 @@ void main() {
     }
 
     // ---- connect and first-launch setup
+    await tap(find.text('Use my own server'));
     await type('Domain or URL', server);
     await shot('01-connect');
     await tap(find.text('Connect'));

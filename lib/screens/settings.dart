@@ -59,8 +59,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const ExportCard(),
                       Section(
                         title: 'This app',
-                        description:
-                            'Connected to ${app.serverUrl} (v${app.version}).',
+                        description: app.isCloud
+                            ? 'Signed in to MailLess Cloud (v${app.version}).'
+                            : 'Connected to ${app.serverUrl} (v${app.version}).',
                         children: [
                           OutlinedButton.icon(
                             onPressed: app.signOut,
@@ -68,9 +69,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             label: const Text('Sign out'),
                           ),
                           OutlinedButton.icon(
-                            onPressed: app.forgetServer,
+                            onPressed: app.isCloud
+                                ? () async {
+                                    await app.forgetServer();
+                                    app.chooseOwnServer();
+                                  }
+                                : app.forgetServer,
                             icon: const Icon(Icons.swap_horiz, size: 18),
-                            label: const Text('Use a different address'),
+                            label: Text(
+                              app.isCloud
+                                  ? 'Use my own server instead'
+                                  : 'Use a different address',
+                            ),
                           ),
                         ],
                       ),
@@ -78,7 +88,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   Page(
                     children: [
-                      if (instance.authMode == 'access')
+                      if (instance.authMode == 'accounts')
+                        const Section(
+                          title: 'Sign-in: MailLess Cloud',
+                          description: 'To change your password, sign out and choose Forgot password.',
+                          children: [],
+                        )
+                      else if (instance.authMode == 'access')
                         const Section(
                           title: 'Sign-in: Cloudflare Access',
                           description: 'This dashboard is protected by Cloudflare Access, so password sign-in is turned off.',

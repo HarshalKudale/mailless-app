@@ -65,6 +65,7 @@ class _Root extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (AppScope.of(context).stage) {
     Stage.loading => const Scaffold(body: Loading()),
+    Stage.welcome => const WelcomeScreen(),
     Stage.connect => const ConnectScreen(),
     Stage.unreachable => const UnreachableScreen(),
     Stage.setup => const PasswordScreen(setup: true),

@@ -59,6 +59,17 @@ String normalizeServerUrl(String input) {
 }
 
 const _cookieName = 'cmfr_session';
+const _adminRoot = '/api/admin';
+
+/// Where MailLess Cloud's sign-in lives, outside the dashboard API.
+const authRoot = '/api/auth';
+
+/// MailLess Cloud's address. Override with `--dart-define=CLOUD_URL=...` to try
+/// a local or staging deployment.
+const cloudUrl = String.fromEnvironment(
+  'CLOUD_URL',
+  defaultValue: 'https://mailless.harshalkudale.com',
+);
 
 /// Talks to the Worker's dashboard API (`/api/admin/*`), the same routes the web
 /// dashboard uses. The session is the cookie the Worker sets at sign-in; no
@@ -80,8 +91,8 @@ class ApiClient {
 
   Future<Json> get(String path, {Duration? timeout}) =>
       _send('GET', path, null, timeout);
-  Future<Json> post(String path, [Object? body]) =>
-      _send('POST', path, body ?? const <String, Object>{}, null);
+  Future<Json> post(String path, [Object? body, String root = _adminRoot]) =>
+      _send('POST', path, body ?? const <String, Object>{}, null, root);
   Future<Json> put(String path, Object body) => _send('PUT', path, body, null);
   Future<Json> patch(String path, Object body) =>
       _send('PATCH', path, body, null);
@@ -95,9 +106,10 @@ class ApiClient {
     String method,
     String path,
     Object? body,
-    Duration? timeout,
-  ) async {
-    final request = http.Request(method, Uri.parse('$baseUrl/api/admin$path'))
+    Duration? timeout, [
+    String root = _adminRoot,
+  ]) async {
+    final request = http.Request(method, Uri.parse('$baseUrl$root$path'))
       // A redirect is never followed: the cookie must not travel to another host.
       ..followRedirects = false;
     if (cookie != null) request.headers['cookie'] = cookie!;

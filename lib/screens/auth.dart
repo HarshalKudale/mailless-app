@@ -62,7 +62,108 @@ class _Card extends StatelessWidget {
   );
 }
 
-/// First launch: which instance is this app for?
+/// First launch: sign in to MailLess Cloud, or take the address of your own instance.
+class WelcomeScreen extends StatefulWidget {
+  const WelcomeScreen({super.key});
+  @override
+  State<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends State<WelcomeScreen> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    if (_busy || _email.text.trim().isEmpty || _password.text.isEmpty) return;
+    final app = AppScope.read(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await app.signInToCloud(_email.text, _password.text);
+    } on ApiError catch (e) {
+      _error = e.message;
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = AppScope.of(context);
+    return _Card(
+      icon: Icons.mail_outline,
+      title: 'MailLess',
+      text: 'Forms and webhooks, in your pocket. Sign in to get started.',
+      children: [
+        if (app.problem != null) Note(child: Text(app.problem!)),
+        AutofillGroup(
+          child: Column(
+            children: spaced([
+              TextField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                autocorrect: false,
+                autofillHints: const [AutofillHints.email],
+                textInputAction: TextInputAction.next,
+                decoration: const InputDecoration(labelText: 'Email'),
+              ),
+              TextField(
+                controller: _password,
+                obscureText: true,
+                autofillHints: const [AutofillHints.password],
+                textInputAction: TextInputAction.go,
+                onSubmitted: (_) => _signIn(),
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                  errorText: _error,
+                  errorMaxLines: 3,
+                ),
+              ),
+            ]),
+          ),
+        ),
+        FilledButton.icon(
+          onPressed: _busy ? null : _signIn,
+          icon: _busy
+              ? const Spinner()
+              : const Icon(Icons.arrow_forward, size: 18),
+          label: const Text('Sign in'),
+        ),
+        // Accounts are made, and passwords set, through a link on the website.
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            TextButton(
+              onPressed: () => openLink('${app.cloudAddress}/signup'),
+              child: const Text('Create an account'),
+            ),
+            TextButton(
+              onPressed: () => openLink('${app.cloudAddress}/reset'),
+              child: const Text('Forgot password?'),
+            ),
+          ],
+        ),
+        const Divider(),
+        TextButton(
+          onPressed: _busy ? null : app.chooseOwnServer,
+          child: const Text('Use my own server'),
+        ),
+      ],
+    );
+  }
+}
+
+/// A self-hosted instance: which address is this app for?
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
   @override
@@ -102,7 +203,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
   Widget build(BuildContext context) => _Card(
     icon: Icons.mail_outline,
     title: 'MailLess',
-    text: 'Enter the address of your MailLess dashboard.',
+    text: 'Enter the address of your own MailLess dashboard.',
     children: [
       TextField(
         controller: _url,
@@ -123,6 +224,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
             ? const Spinner()
             : const Icon(Icons.arrow_forward, size: 18),
         label: const Text('Connect'),
+      ),
+      TextButton(
+        onPressed: _busy ? null : AppScope.read(context).chooseCloud,
+        child: const Text('Back to MailLess Cloud'),
       ),
     ],
   );
@@ -145,7 +250,9 @@ class UnreachableScreen extends StatelessWidget {
         ),
         OutlinedButton(
           onPressed: app.forgetServer,
-          child: const Text('Use a different address'),
+          child: Text(
+            app.isCloud ? 'Back to sign in' : 'Use a different address',
+          ),
         ),
       ],
     );
