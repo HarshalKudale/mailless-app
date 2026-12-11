@@ -1,140 +1,108 @@
-// The app against a pretend instance: the wide layout and the new-mail check.
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
-import 'package:mailless/api/client.dart';
 import 'package:mailless/main.dart';
-import 'package:mailless/state.dart';
+import 'package:mailless/server.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
-class MemoryVault implements Vault {
-  final values = <String, String>{
-    'server_url': 'https://x.test',
-    'session_cookie': 'cmfr_session=1.a',
-  };
-  @override
-  Future<String?> read(String key) async => values[key];
-  @override
-  Future<void> write(String key, String? value) async =>
-      value == null ? values.remove(key) : values[key] = value;
-}
-
-Map<String, Object?> message(int n, {bool read = false}) => {
-  'id': 'm$n',
-  'inbox_id': 'i1',
-  'inbox_name': 'Support',
-  'inbox_kind': 'form',
-  'status': 'received',
-  'read': read,
-  'starred': false,
-  'subject': 'Subject $n',
-  'payload': [
-    ['name', 'Person $n'],
-    ['message', 'Body of message $n'],
-  ],
-  'created_at': 1000000 + n,
-};
+import 'fake_web_view.dart';
 
 void main() {
-  testWidgets(
-    'shows a message beside the list, and new mail keeps older pages',
-    (tester) async {
-      tester.view.physicalSize = const Size(1200, 800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
+  late FakeWebViews web;
+  setUp(() => WebViewPlatform.instance = web = FakeWebViews());
 
-      var newest = 40;
-      final patches = <String>[];
-      final server = MockClient((request) async {
-        final path = request.url.path.replaceFirst('/api/admin', '');
-        final query = request.url.queryParameters;
-        Object body = {'ok': true};
-        if (path == '/session') {
-          body = {
-            'mode': 'password',
-            'authenticated': true,
-            'version': '0.1.0',
-          };
-        } else if (path == '/inboxes') {
-          body = {
-            'inboxes': [
-              {
-                'id': 'i1',
-                'slug': 's',
-                'name': 'Support',
-                'status': 'active',
-                'mode': 'browser',
-                'stats': {'unread': 2},
-              },
-            ],
-          };
-        } else if (path == '/messages') {
-          final before = int.tryParse(query['before'] ?? '');
-          final from = before == null ? newest : before - 1000000 - 1;
-          final page = [
-            for (var n = from; n > 0 && n > from - 30; n--)
-              message(n, read: n < newest - 1),
-          ];
-          body = {
-            'messages': page,
-            'next_before': from > 30 ? 1000000 + from - 29 : null,
-          };
-        } else if (request.method == 'PATCH') {
-          patches.add('$path ${request.body}');
-        } else if (path.startsWith('/messages/')) {
-          body = {'message': message(int.parse(path.split('m').last))};
-        } else if (path == '/instance') {
-          return http.Response('{"ok":false}', 500);
-        }
-        return http.Response(jsonEncode(body), 200);
-      });
+  Future<SharedPreferences> open(
+    WidgetTester tester, [
+    Map<String, Object> stored = const {},
+  ]) async {
+    SharedPreferences.setMockInitialValues(stored);
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(MailLessApp(prefs: prefs));
+    return prefs;
+  }
 
-      final state = AppState(
-        vault: MemoryVault(),
-        clientFactory: (url, {cookie}) =>
-            ApiClient(url, cookie: cookie, client: server),
-      );
-      state.start();
-      await tester.pumpWidget(MailLessApp(state: state));
-      await tester.pumpAndSettle();
+  testWidgets('first launch: onboarding, then signing in to MailLess Cloud', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(web.loaded, isEmpty);
+    await tester.tap(find.text('Get started'));
+    await tester.pump();
+    expect(web.loaded.single, 'https://mailless.harshalkudale.com/login');
+    expect(find.text('Use self deployed'), findsOneWidget);
+  });
 
-      expect(find.text('Select a message to read it.'), findsOneWidget);
-      await tester.tap(find.text('Person 40'));
-      await tester.pumpAndSettle();
-      expect(find.text('Body of message 40'), findsWidgets);
-      expect(
-        find.text('Person 39'),
-        findsOneWidget,
-        reason: 'the list stays beside the message',
-      );
-      expect(patches, ['/messages/m40 {"read":true}']);
+  testWidgets('signed in is the whole screen, and is remembered', (
+    tester,
+  ) async {
+    final prefs = await open(tester, {'onboarded': true});
+    web.moveTo('https://mailless.harshalkudale.com/mail');
+    await tester.pump();
+    expect(find.byType(TextButton), findsNothing);
+    expect(prefs.getBool('signed_in'), true);
 
-      final list = find.byType(Scrollable).first;
-      await tester.scrollUntilVisible(
-        find.text('Person 5'),
-        600,
-        scrollable: list,
-      );
-      await tester.pumpAndSettle();
+    // Signing out brings the way to a server of your own back.
+    web.moveTo('https://mailless.harshalkudale.com/login');
+    await tester.pump();
+    expect(find.text('Use self deployed'), findsOneWidget);
+    expect(prefs.getBool('signed_in'), false);
+  });
 
-      newest = 41;
-      await tester.pump(const Duration(seconds: 21));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Person 5'),
-        findsOneWidget,
-        reason: 'older pages survive a refresh',
-      );
-      await tester.scrollUntilVisible(
-        find.text('Person 41'),
-        -600,
-        scrollable: list,
-      );
-      expect(find.text('Person 41'), findsOneWidget);
+  testWidgets('opens on the mail when it was signed in', (tester) async {
+    await open(tester, {
+      'onboarded': true,
+      'signed_in': true,
+      'server': 'https://mail.example.com',
+    });
+    expect(web.loaded.single, 'https://mail.example.com/mail');
+    expect(find.byType(TextButton), findsNothing);
+  });
 
-      await tester.pumpWidget(const SizedBox()); // stops the timer
-    },
-  );
+  testWidgets('from your own server back to MailLess Cloud', (tester) async {
+    final prefs = await open(tester, {
+      'onboarded': true,
+      'server': 'https://mail.example.com',
+    });
+    await tester.tap(find.text('Use MailLess Cloud'));
+    await tester.pump();
+    expect(prefs.getString('server'), null);
+    expect(web.loaded.last, 'https://mailless.harshalkudale.com/login');
+  });
+
+  testWidgets('a server address is checked before it is used', (tester) async {
+    var answers = false;
+    String? chosen;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => chosen = await Navigator.push<String>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ServerScreen(check: (_) async => answers),
+              ),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'http://mail.example.com');
+    await tester.tap(find.text('Connect'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Use https://'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'mail.example.com');
+    await tester.tap(find.text('Connect'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('didn\'t answer like'), findsOneWidget);
+
+    answers = true;
+    await tester.tap(find.text('Connect'));
+    await tester.pumpAndSettle();
+    expect(chosen, 'https://mail.example.com');
+  });
 }

@@ -1,11 +1,10 @@
 # MailLess app
 
-The phone app for [MailLess](https://github.com/HarshalKudale/mailless), a self-hosted inbox for contact forms and webhooks
-on Cloudflare Workers.
+The phone app for [MailLess](https://github.com/HarshalKudale/mailless), an inbox for contact forms and webhooks.
 
-Sign in to **MailLess Cloud** with your email and password, or choose **Use my own server** and enter the address and password of
-your own instance. Either way you get the same mail, inbox settings, insights and account settings as the web dashboard. The
-app calls the Worker's `/api/admin/*` routes, so a self-hosted instance needs nothing extra deployed.
+It is the MailLess website in an app: a welcome screen, then the sign-in page of **MailLess Cloud**, then the dashboard on
+the whole screen. *Use self deployed*, under the sign-in page, switches to your own instance. The screens, and anything new
+in them, come from the server you sign in to, so the app doesn't need an update when the web dashboard changes.
 
 ## Install (Android)
 
@@ -13,30 +12,31 @@ Download an APK from the [latest release](https://github.com/HarshalKudale/maill
 phone. Android asks you to allow installs from your browser the first time. Most phones want the `arm64-v8a` file; the
 `universal` one works on all of them.
 
-Nothing to set up for MailLess Cloud. For your own server you need a MailLess instance first.
+Updating from 0.1: choose your server and sign in once more.
 
 ## Signing in
 
-**MailLess Cloud** (the first screen). Enter your email and password. *Create an account* and *Forgot password?* open the
-website, which mails a link for setting the password; an account made there with Google gets one the same way. The app
-signs in as the website does and keeps the session cookie in the platform's secure storage, not the password. The session
-ends after 7 days, so you sign in again weekly. Google sign-in isn't in the app yet.
+- **Google sign-in doesn't work inside apps**; Google blocks it. Use your email and password. An account made with Google
+  gets a password from *Forgot it?*. This also applies to Cloudflare's own sign-in when you connect an account: a Cloudflare
+  account that only signs in with Google has to be connected from a browser.
+- **Creating an account or resetting the password** sends an email link, which opens in your browser. Finish there, then sign
+  in to the app.
+- **Your own server** must be `https://`. Plain `http://` is accepted only for `localhost` and local-network addresses.
+- **Cloudflare Access** in front of your own server: its sign-in opens in the app, but this hasn't been tried. Signing in to
+  Access with Google won't work.
+- The session is the website's: a cookie in the app's web view, which ends after 7 days. The app stores no password.
 
-**Your own server** (second choice, under *Use my own server*):
+## What the app adds to the website
 
-- The address must be `https://`. Plain `http://` is accepted only for `localhost` and local-network addresses.
-- The password isn't stored. The app keeps the session cookie in the platform's secure storage, and the Worker ends a
-  session after 7 days, so you sign in again weekly.
-- Instances behind **Cloudflare Access** aren't supported yet.
-
-Point the app at another deployment (a local `wrangler dev`, say) with
-`flutter run --dart-define=CLOUD_URL=http://10.0.2.2:8787`.
+- Android's Back closes an open message, menu or panel, then goes back a page.
+- Data export opens the share sheet, so you can save the file or send it.
+- Links to other sites open in your browser. Connecting a Cloudflare account stays in the app, so that it comes back to
+  you signed in.
 
 ## Not in the app
 
-- No push notifications. For alerts on your phone, add an **ntfy** destination to an inbox (Forward → Chat and push).
-  New mail shows up while the app is open (checked every 20 seconds) and on pull-to-refresh.
-- Reading is online only.
+- No push notifications. For alerts on your phone, add an **ntfy** relay to an inbox.
+- Online only.
 - No iOS download. The Xcode project is here but has not been built or tested.
 
 ## Build it
@@ -75,21 +75,18 @@ flutter analyze
 flutter test
 ```
 
-`integration_test/app_test.dart` drives the whole app against a real Worker. It sets the password and creates data, so only
-point it at a throwaway instance with an empty database:
+Point the app at another deployment (a local `wrangler dev`, say) with `--dart-define=CLOUD_URL=http://localhost:8787` and
+`adb reverse tcp:8787 tcp:8787`.
 
-```bash
-# in a MailLess checkout
-npx wrangler dev --port 8787 --persist-to /tmp/mailless-throwaway
-# here, with an Android emulator running (10.0.2.2 is the host machine)
-flutter drive --driver=test_driver/integration_test.dart --target=integration_test/app_test.dart \
-  --dart-define=SERVER=http://10.0.2.2:8787
-```
+## Working with the web app
 
-## Keeping it in step with the web app
+`lib/` is only the shell. The one thing the website knows about it is the JavaScript channel named `MailLessApp`: when that
+exists, the page leaves out Google sign-in. The shell, in turn, relies on a few things in the website:
 
-`lib/logic/` is a Dart port of `shared/message-view.ts`, `shared/severity.ts` and the helpers in `src/lib/` from the
-MailLess repository. When one of those changes, or an admin route does, update the port too.
+- the signed-out pages are `/login`, `/signup`, `/reset` and `/set-password` (that is where *Use self deployed* shows);
+- exports are downloaded through a `blob:` link with a `download` name;
+- dark mode is a class on `<html>`;
+- an open dialog or menu has a `dialog`, `alertdialog`, `menu` or `listbox` role and closes on Escape.
 
 ## License
 

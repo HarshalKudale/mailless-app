@@ -68,7 +68,7 @@ jobs:
           **Which file?** Most phones and tablets: \`mailless-$GITHUB_REF_NAME-arm64-v8a.apk\`.
           Not sure: \`mailless-$GITHUB_REF_NAME-universal.apk\` (larger, works on all of them).
 
-          You need your own [MailLess](https://github.com/HarshalKudale/mailless) instance.
+          Sign in to MailLess Cloud, or to your own [MailLess](https://github.com/HarshalKudale/mailless) instance.
           NOTES
           gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "$GITHUB_REF_NAME" --notes-file notes.md --generate-notes
 
