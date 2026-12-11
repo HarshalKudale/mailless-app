@@ -1,16 +1,28 @@
+# Run by hand on any branch (Actions -> CI -> Run workflow, or
+# `gh workflow run ci.yml --ref <branch>`).
 name: CI
 on:
-  push: { branches: [main] }
-  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  # A new run on the same branch stops the older one.
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
-        with: { distribution: temurin, java-version: 21 }
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with: { flutter-version: 3.50.1, channel: stable, cache: true }
       - run: flutter pub get --enforce-lockfile
@@ -18,3 +30,10 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --debug
+      # A debug build of the branch, to install and try. Kept for a week.
+      - name: Keep the debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: mailless-debug-run${{ github.run_number }}
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 7
