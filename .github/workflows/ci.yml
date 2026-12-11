@@ -1,14 +1,14 @@
+# Run by hand on any branch (Actions -> CI -> Run workflow, or
+# `gh workflow run ci.yml --ref <branch>`).
 name: CI
 on:
-  push: { branches: [main] }
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  # A new push to a pull request stops its older run; runs on main always finish.
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A new run on the same branch stops the older one.
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -30,11 +30,10 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --debug
-      # A debug build of the pull request, to install and try. Kept for a week.
+      # A debug build of the branch, to install and try. Kept for a week.
       - name: Keep the debug APK
-        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
-          name: mailless-debug-pr${{ github.event.pull_request.number }}
+          name: mailless-debug-run${{ github.run_number }}
           path: build/app/outputs/flutter-apk/app-debug.apk
           retention-days: 7
