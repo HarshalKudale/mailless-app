@@ -13,3 +13,6 @@ key.properties
 **/*.keystore
 **/*.jks
 **/*.p12
+
+# From your Firebase project (README, Notifications).
+app/google-services.json

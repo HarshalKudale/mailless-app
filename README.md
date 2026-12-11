@@ -31,14 +31,28 @@ Uninstall the old one and sign in again.
 
 ## What the app adds to the website
 
+- Notifications for new messages and failed relays (MailLess Cloud only).
+- **App settings**, behind the gear beside your name in the menu: notifications, the server, the version.
 - Android's Back closes an open message, menu or panel, then goes back a page.
 - Data export opens the share sheet, so you can save the file or send it.
 - Links to other sites open in your browser. Connecting a Cloudflare account stays in the app, so that it comes back to
   you signed in.
 
+## Notifications
+
+MailLess Cloud pushes them through Firebase Cloud Messaging. The app asks once, after your first sign-in. In App settings
+you choose new messages, relay failures, which inboxes, and whether a notification shows the sender and subject (that
+text passes through Google). They stop when you sign out, and after 30 days without opening the app. While the app is
+on screen, Android shows none.
+
+A build has notifications only if `android/app/google-services.json` is there: download it from your Firebase project's
+Android app (`com.hkware.mailless`). It is not kept in git; the release workflow writes it from the
+`GOOGLE_SERVICES_JSON` secret, and without that secret warns and builds without notifications. The service needs its own
+half (`FCM_SERVICE_ACCOUNT`).
+
 ## Not in the app
 
-- No push notifications. For alerts on your phone, add an **ntfy** relay to an inbox.
+- No notifications from your own server. For alerts on your phone, add an **ntfy** relay to an inbox.
 - Online only.
 - No iOS download. The Xcode project is here but has not been built or tested.
 
@@ -60,7 +74,7 @@ round) without uninstalling first.
 Push a version tag. The [release workflow](.github/workflows/release.yml) tests, builds, signs and publishes the APKs:
 
 ```bash
-git tag v0.3.0 && git push origin v0.3.0
+git tag v0.4.0 && git push origin v0.4.0
 ```
 
 To try a build first, run the same workflow by hand (`gh workflow run release.yml`). It signs the APKs with the release key
@@ -70,7 +84,13 @@ Google sign-in and the emailed link recognise the app by that key. For another k
 `worker/phone-app.ts` and in its Google *Android* client; a build signed with the debug key gets neither.
 
 It needs two repository secrets: `ANDROID_KEYSTORE_BASE64` (a PKCS12 keystore with the alias `mailless`) and
-`ANDROID_KEYSTORE_PASSWORD`. Keep a backup of the keystore: without it, no new version can update an installed one.
+`ANDROID_KEYSTORE_PASSWORD`, and for notifications `GOOGLE_SERVICES_JSON` (the whole file):
+
+```bash
+gh secret set GOOGLE_SERVICES_JSON < android/app/google-services.json
+```
+
+Keep a backup of the keystore: without it, no new version can update an installed one.
 
 The Android build number is the workflow's run number. Renaming or recreating `release.yml` restarts it at 1, and phones
 refuse an update with a lower number, so add an offset to it if you ever do that.
@@ -89,14 +109,18 @@ Point the app at another deployment (a local `wrangler dev`, say) with `--dart-d
 
 ## Working with the web app
 
-The app has its own screens only for signing in (`lib/sign_in/`). They call these routes, and hand the `Set-Cookie`
-headers they answer with to the web view:
+The app has its own screens for getting in (`lib/onboarding.dart`, `lib/server.dart`, `lib/sign_in/`) and App settings.
+Signing in calls these routes, and hands the `Set-Cookie` headers they answer with to the web view:
 
 - MailLess Cloud: `/api/auth/email/login`, `/link`, `/password`, and `/api/auth/google/app`;
 - your own instance: `/api/admin/login`, `/setup`, `/recover`;
 - both: `/api/admin/session`, which says how to sign in.
 
-The website knows the app by the JavaScript channel named `MailLessApp`. The app, in turn, relies on a few things in it:
+For notifications, with the web view's own cookie, the app also calls MailLess Cloud's `/api/admin/inboxes` and
+`PUT /api/admin/push`, and `/api/push/forget` once signed out. A tapped notification opens `/mail/inbox/{id}?m={message}`.
+
+The website knows the app by the JavaScript channel named `MailLessApp`, and shows its gear when there is one named
+`MailLessAppSettings`. The app, in turn, relies on a few things in it:
 
 - being signed out shows as `/login`, `/signup`, `/reset` or `/set-password`, which is when the app takes over again;
 - exports are downloaded through a `blob:` link with a `download` name;

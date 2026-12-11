@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../device.dart';
+import '../server.dart';
+import '../theme.dart';
 import 'cloud.dart';
 import 'page.dart';
 
@@ -116,15 +118,16 @@ class _OwnSignInState extends State<OwnSignIn> with Sending {
   Widget build(BuildContext context) {
     final host = widget.api.origin.host;
     return switch (_mode) {
-      null => SignInPage(
-        title: 'Connecting',
-        text: host,
-        footer: widget.footer,
-        children: [
-          Failure(error),
-          Submit('Try again', busy: busy, onTap: _ask),
-        ],
-      ),
+      null =>
+        error == null
+            ? ConnectingScreen(host: host, footer: widget.footer)
+            : NoAnswerScreen(
+                host: host,
+                message: error!,
+                busy: busy,
+                onRetry: _ask,
+                footer: widget.footer,
+              ),
       Mode.accounts => CloudSignIn(
         api: widget.api,
         google: widget.google,
@@ -132,12 +135,17 @@ class _OwnSignInState extends State<OwnSignIn> with Sending {
         footer: widget.footer,
       ),
       Mode.setup => SignInPage(
+        server: host,
         title: 'Set up your dashboard',
-        text:
-            'Choose the password you\'ll use to sign in. Do it now: until a '
-            'password is set, the first person to get here chooses it.',
+        titleSize: 34,
+        text: 'Choose the password you\'ll use to sign in.',
         footer: widget.footer,
         children: [
+          const _Note(
+            'Do it now: until a password is set, the first person to get here '
+            'chooses it.',
+          ),
+          const SizedBox(height: 18),
           ..._newPassword('New password', _setUp),
           Failure(error),
           Submit('Set password and continue', busy: busy, onTap: _setUp),
@@ -145,14 +153,19 @@ class _OwnSignInState extends State<OwnSignIn> with Sending {
       ),
       _ when _forgot => SignInPage(
         title: 'Reset your password',
-        text:
-            'In Cloudflare, open your Worker, then Settings → Variables and '
-            'Secrets. Add or replace a Secret named ADMIN_PASSWORD, at least '
-            '$shortestPassword characters, and deploy. Then enter it here. To '
-            'change your password too, fill in a new one.',
+        titleSize: 32,
         onBack: () => _turn(false),
         footer: widget.footer,
         children: [
+          const _Note(
+            '1.  In Cloudflare, open your Worker, then Settings → Variables '
+            'and Secrets.\n'
+            '2.  Add or replace a Secret named ADMIN_PASSWORD, at least '
+            '$shortestPassword characters, and deploy.\n'
+            '3.  Enter it here. To change your password too, fill in a new one.',
+            plain: true,
+          ),
+          const SizedBox(height: 18),
           Field('ADMIN_PASSWORD', _secret, secret: true),
           ..._newPassword('New password (optional)', _recover),
           Failure(error),
@@ -164,8 +177,9 @@ class _OwnSignInState extends State<OwnSignIn> with Sending {
         ],
       ),
       _ => SignInPage(
+        server: host,
         title: 'Sign in',
-        text: host,
+        text: 'Your own post office.',
         footer: widget.footer,
         children: [
           Field(
@@ -184,5 +198,26 @@ class _OwnSignInState extends State<OwnSignIn> with Sending {
         ],
       ),
     };
+  }
+}
+
+/// Something to read before the form: a warning, or what to do first.
+class _Note extends StatelessWidget {
+  const _Note(this.text, {this.plain = false});
+  final String text;
+  final bool plain;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.paint;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: plain ? p.paper : p.tint,
+        border: plain ? Border.all(color: p.line) : null,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(text, style: const TextStyle(fontSize: 14)),
+    );
   }
 }

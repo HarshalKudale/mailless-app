@@ -7,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../device.dart';
+import '../theme.dart';
+import '../ui.dart';
 import 'page.dart';
 
 enum _Step { signIn, signUp, forgot, sent }
@@ -18,6 +20,7 @@ class CloudSignIn extends StatefulWidget {
     required this.google,
     required this.onSignedIn,
     required this.footer,
+    this.signUp = false,
   });
 
   final Api api;
@@ -27,6 +30,9 @@ class CloudSignIn extends StatefulWidget {
   /// The way to another server.
   final Widget footer;
 
+  /// Opens on making an account.
+  final bool signUp;
+
   @override
   State<CloudSignIn> createState() => _CloudSignInState();
 }
@@ -34,7 +40,7 @@ class CloudSignIn extends StatefulWidget {
 class _CloudSignInState extends State<CloudSignIn> with Sending {
   final _email = TextEditingController();
   final _password = TextEditingController();
-  _Step _step = _Step.signIn;
+  late _Step _step = widget.signUp ? _Step.signUp : _Step.signIn;
 
   /// Which of the two buttons is waiting.
   bool _withGoogle = false;
@@ -110,11 +116,13 @@ class _CloudSignInState extends State<CloudSignIn> with Sending {
   );
 
   Widget _switch(String before, String label, _Step to) => Padding(
-    padding: const EdgeInsets.only(top: 14),
+    padding: const EdgeInsets.only(top: 8),
     child: Wrap(
+      alignment: before.isEmpty ? WrapAlignment.center : WrapAlignment.start,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (before.isNotEmpty) Text(before),
+        if (before.isNotEmpty)
+          Text(before, style: TextStyle(color: context.paint.muted)),
         TextButton(onPressed: () => _go(to), child: Text(label)),
       ],
     ),
@@ -131,6 +139,7 @@ class _CloudSignInState extends State<CloudSignIn> with Sending {
     final back = _step == _Step.signIn ? null : () => _go(_Step.signIn);
     if (_step == _Step.sent) {
       return SignInPage(
+        picture: _Posted(_email.text.trim()),
         title: 'It\'s in the post.',
         text:
             'Check ${_email.text.trim()} for the link, and open it on this '
@@ -138,7 +147,12 @@ class _CloudSignInState extends State<CloudSignIn> with Sending {
             'if it isn\'t there.',
         onBack: back,
         footer: widget.footer,
-        children: [_switch('', 'Back to sign in', _Step.signIn)],
+        children: [
+          OutlinedButton(
+            onPressed: () => _go(_Step.signIn),
+            child: const Text('Back to sign in'),
+          ),
+        ],
       );
     }
     if (_step == _Step.forgot) {
@@ -179,14 +193,17 @@ class _CloudSignInState extends State<CloudSignIn> with Sending {
           const SizedBox(height: 14),
         ],
         if (clientId != null && _info.email) ...[
-          const Row(
+          Row(
             children: [
-              Expanded(child: Divider()),
+              const Expanded(child: Divider()),
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12),
-                child: Text('or with your email'),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  'or with your email',
+                  style: TextStyle(fontSize: 13, color: context.paint.muted),
+                ),
               ),
-              Expanded(child: Divider()),
+              const Expanded(child: Divider()),
             ],
           ),
           const SizedBox(height: 14),
@@ -216,13 +233,73 @@ class _CloudSignInState extends State<CloudSignIn> with Sending {
         signingUp
             ? _switch('Already have an account?', 'Sign in', _Step.signIn)
             : _switch('New here?', 'Get your inbox address', _Step.signUp),
+        const Spacer(),
         Wrap(
+          alignment: WrapAlignment.center,
           children: [
             if (_info.terms != null) _legal('Terms', _info.terms!),
             if (_info.privacy != null) _legal('Privacy', _info.privacy!),
           ],
         ),
       ],
+    );
+  }
+}
+
+/// The envelope with the link in it, addressed.
+class _Posted extends StatelessWidget {
+  const _Posted(this.to);
+  final String to;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.paint;
+    return Arrive(
+      from: -28,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        child: Envelope(
+          tilt: -3,
+          child: SizedBox(
+            height: 150,
+            child: Stack(
+              children: [
+                Positioned(
+                  right: 14,
+                  top: 14,
+                  child: Container(
+                    width: 46,
+                    height: 56,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: p.primary, width: 2),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: MailGlyph(24, color: p.primary),
+                  ),
+                ),
+                Positioned(
+                  left: 18,
+                  right: 18,
+                  bottom: 20,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('To', style: TextStyle(color: p.muted)),
+                      Text(
+                        to,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontFamily: mono, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

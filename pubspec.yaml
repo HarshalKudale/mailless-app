@@ -3,7 +3,7 @@ description: "Phone app for MailLess: the website, as an app."
 publish_to: 'none'
 
 # The release workflow overrides both from the tag and its run number.
-version: 0.3.0+4
+version: 0.4.0+5
 
 environment:
   sdk: ^3.14.0
@@ -18,6 +18,8 @@ dependencies:
   share_plus: ^13.3.1
   google_sign_in: ^7.2.0
   app_links: ^7.2.2
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:
@@ -27,3 +29,25 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/OFL.txt
+  # The website's type, cut from its variable font (assets/fonts/OFL.txt).
+  fonts:
+    - family: Geist
+      fonts:
+        - asset: assets/fonts/Geist-400.ttf
+          weight: 400
+        - asset: assets/fonts/Geist-500.ttf
+          weight: 500
+        - asset: assets/fonts/Geist-600.ttf
+          weight: 600
+        - asset: assets/fonts/Geist-700.ttf
+          weight: 700
+        - asset: assets/fonts/Geist-800.ttf
+          weight: 800
+    - family: GeistMono
+      fonts:
+        - asset: assets/fonts/GeistMono-400.ttf
+          weight: 400
+        - asset: assets/fonts/GeistMono-500.ttf
+          weight: 500

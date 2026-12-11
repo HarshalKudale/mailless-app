@@ -4,6 +4,8 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../theme.dart';
+import '../ui.dart';
 
 /// The shortest password a MailLess takes.
 const shortestPassword = 12;
@@ -13,14 +15,25 @@ class SignInPage extends StatelessWidget {
   const SignInPage({
     super.key,
     required this.title,
+    this.titleSize = 38,
     this.text,
+    this.server,
+    this.picture,
     required this.children,
     this.footer,
     this.onBack,
   });
 
   final String title;
+  final double titleSize;
   final String? text;
+
+  /// The host of your own instance, named above the title.
+  final String? server;
+
+  /// Above the title. With one, the words sit in the middle of the screen and
+  /// the last of [children] at its foot.
+  final Widget? picture;
   final List<Widget> children;
   final Widget? footer;
 
@@ -29,87 +42,54 @@ class SignInPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final words = [
+      Text(title, style: headline(context, titleSize)),
+      if (text != null) ...[
+        const SizedBox(height: 10),
+        Text(text!, style: TextStyle(fontSize: 17, color: context.paint.muted)),
+      ],
+    ];
     return PopScope(
       canPop: onBack == null,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) onBack?.call();
       },
-      child: Scaffold(
-        body: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(28),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: AutofillGroup(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            const _Brand(),
-                            const SizedBox(height: 32),
-                            Text(
-                              title,
-                              style: theme.textTheme.headlineLarge!.copyWith(
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -1,
-                              ),
-                            ),
-                            if (text != null) ...[
-                              const SizedBox(height: 8),
-                              Text(
-                                text!,
-                                style: theme.textTheme.bodyLarge!.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 24),
-                            ...children,
-                          ],
+      child: AirScreen(
+        child: Column(
+          children: [
+            BrandBar(onBack: onBack),
+            Expanded(
+              child: AutofillGroup(
+                child: Fill(
+                  children: [
+                    if (picture != null) ...[
+                      const Spacer(),
+                      picture!,
+                      const SizedBox(height: 40),
+                      ...words,
+                      const Spacer(),
+                      const SizedBox(height: 24),
+                    ] else ...[
+                      if (server != null) ...[
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: ServerChip(server!),
                         ),
-                      ),
-                    ),
-                  ),
+                        const SizedBox(height: 14),
+                      ],
+                      ...words,
+                      const SizedBox(height: 22),
+                    ],
+                    ...children,
+                  ],
                 ),
               ),
-              if (footer != null &&
-                  MediaQuery.viewInsetsOf(context).bottom == 0)
-                footer!,
-            ],
-          ),
+            ),
+            if (footer != null && MediaQuery.viewInsetsOf(context).bottom == 0)
+              footer!,
+          ],
         ),
       ),
-    );
-  }
-}
-
-class _Brand extends StatelessWidget {
-  const _Brand();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: colors.primary,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(Icons.mail_outline, size: 20, color: colors.onPrimary),
-        ),
-        const SizedBox(width: 10),
-        Text(
-          'MailLess',
-          style: Theme.of(context).textTheme.titleMedium!
-              .copyWith(fontWeight: FontWeight.w700),
-        ),
-      ],
     );
   }
 }
@@ -159,7 +139,10 @@ class _FieldState extends State<Field> {
             Expanded(
               child: Text(
                 widget.label,
-                style: const TextStyle(fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             if (widget.aside != null) _NotNext(widget.aside!),
@@ -177,6 +160,7 @@ class _FieldState extends State<Field> {
               ? TextInputAction.next
               : TextInputAction.go,
           onSubmitted: (_) => widget.onSubmitted?.call(),
+          style: const TextStyle(fontSize: 15),
           decoration: InputDecoration(
             hintText: widget.hint,
             helperText: widget.help,
@@ -185,6 +169,14 @@ class _FieldState extends State<Field> {
                 ? _NotNext(
                     TextButton(
                       onPressed: () => setState(() => _shown = !_shown),
+                      style: TextButton.styleFrom(
+                        foregroundColor: context.paint.muted,
+                        textStyle: const TextStyle(
+                          fontFamily: sans,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       child: Text(_shown ? 'Hide' : 'Show'),
                     ),
                   )
@@ -226,9 +218,12 @@ class Submit extends StatelessWidget {
     child: FilledButton(
       onPressed: busy ? null : onTap,
       child: busy
-          ? const SizedBox.square(
+          ? SizedBox.square(
               dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: context.paint.primary,
+              ),
             )
           : Text(label),
     ),
@@ -242,11 +237,32 @@ class Failure extends StatelessWidget {
   @override
   Widget build(BuildContext context) => message == null
       ? const SizedBox.shrink()
-      : Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Text(
-            message!,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+      : Semantics(
+          liveRegion: true,
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: context.paint.badTint,
+              borderRadius: corners,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.error_outline, size: 18, color: context.paint.bad),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    message!,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: context.paint.bad,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
 }

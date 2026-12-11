@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mailless/api.dart';
 import 'package:mailless/device.dart';
 import 'package:mailless/main.dart';
+import 'package:mailless/push.dart';
 import 'package:mailless/server.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,9 +22,19 @@ class _Servers {
   final asked = <String>[];
   var own = 'password';
   var google = true;
+  var push = true;
   Reply? refuse;
 
-  Future<Reply> send(String method, Uri url, Object? body) async {
+  /// The cookie each request carried, in the order of [asked].
+  final cookies = <String?>[];
+
+  Future<Reply> send(
+    String method,
+    Uri url,
+    Object? body, {
+    String? cookie,
+  }) async {
+    cookies.add(cookie);
     asked.add('$method $url ${body ?? ''}'.trim());
     if (url.path == '/api/admin/session') {
       final cloud = url.host == 'mailless.harshalkudale.com';
@@ -36,7 +47,20 @@ class _Servers {
             'extension': {
               'email': true,
               'google_client_id': google ? 'web-client' : null,
+              'push': push,
             },
+        },
+      );
+    }
+    if (url.path == '/api/admin/inboxes') {
+      return const Reply(
+        200,
+        body: {
+          'ok': true,
+          'inboxes': [
+            {'id': 'i1', 'name': 'Contact form'},
+            {'id': 'i2', 'name': 'Billing worker'},
+          ],
         },
       );
     }
@@ -44,9 +68,38 @@ class _Servers {
   }
 }
 
+/// A phone's side of Firebase. Without [built], the build has none.
+class _Phone implements Push {
+  var built = false;
+  var permitted = false;
+  var asks = 0;
+  var dropped = 0;
+  final taps = StreamController<Tapped>.broadcast();
+
+  @override
+  Future<bool> available() async => built;
+  @override
+  Future<bool> allowed() async => built && permitted;
+  @override
+  Future<bool> ask() async {
+    asks++;
+    return permitted = true;
+  }
+
+  @override
+  Future<String?> token() async => 'this-phone';
+  @override
+  Stream<String> get tokens => const Stream.empty();
+  @override
+  Future<void> drop() async => dropped++;
+  @override
+  Stream<Tapped> get tapped => taps.stream;
+}
+
 void main() {
   late FakeWebViews web;
   late _Servers servers;
+  late _Phone phone;
   late StreamController<Uri> links;
 
   /// What was given to Android's cookie store.
@@ -55,9 +108,16 @@ void main() {
   setUp(() {
     WebViewPlatform.instance = web = FakeWebViews();
     servers = _Servers();
+    phone = _Phone();
     links = StreamController<Uri>.broadcast();
     kept = [];
   });
+
+  Future<void> wait(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
 
   Future<SharedPreferences> open(
     WidgetTester tester, [
@@ -69,9 +129,14 @@ void main() {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       cookieChannel,
       (MethodCall call) async {
+        if (call.method == 'get') return 'cmfr_session=s';
         kept.add(call.arguments);
         return null;
       },
+    );
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      appChannel,
+      (call) async => call.method == 'version' ? '9.9.9' : null,
     );
     SharedPreferences.setMockInitialValues(stored);
     final prefs = await SharedPreferences.getInstance();
@@ -79,11 +144,18 @@ void main() {
       MailLessApp(
         prefs: prefs,
         links: links.stream,
+        push: phone,
         send: servers.send,
+        splash: Duration.zero,
         google: google ?? (clientId) async => 'token-for-$clientId',
       ),
     );
-    await tester.pumpAndSettle();
+    // Signed in, the app shows the dashboard's splash, which never settles.
+    if (stored['signed_in'] != true) {
+      await tester.pumpAndSettle();
+    } else {
+      await wait(tester);
+    }
     return prefs;
   }
 
@@ -92,9 +164,7 @@ void main() {
   Future<void> press(WidgetTester tester, String text) async {
     await tester.ensureVisible(find.text(text).last);
     await tester.tap(find.text(text).last);
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    await wait(tester);
   }
 
   Finder field(int n) => find.byType(TextField).at(n);
@@ -103,11 +173,55 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    await press(tester, 'Get started');
+    expect(find.text('Every form lands in one inbox.'), findsOneWidget);
+    await press(tester, 'Next');
+    expect(find.text('Sent on to where you actually look.'), findsOneWidget);
+    await press(tester, 'Next');
+    await press(tester, 'I already have an account');
     expect(find.text('Welcome back.'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Use self deployed'), findsOneWidget);
     expect(web.loaded, isEmpty);
+  });
+
+  testWidgets('onboarding can go straight to making an account', (
+    tester,
+  ) async {
+    await open(tester);
+    await press(tester, 'Skip');
+    await press(tester, 'MailLess Cloud');
+    expect(find.text('Get your inbox address'), findsNothing);
+    expect(find.text('Email me a link'), findsOneWidget);
+  });
+
+  testWidgets('onboarding to your own server, and backing out of it', (
+    tester,
+  ) async {
+    final prefs = await open(tester);
+    await press(tester, 'Skip');
+    await press(tester, 'Use self deployed');
+    expect(find.text('Domain or URL'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Where does your mail live?'), findsOneWidget);
+    expect(prefs.getBool('onboarded'), null);
+  });
+
+  testWidgets('the splash gives way', (tester) async {
+    SharedPreferences.setMockInitialValues({'onboarded': true});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      MailLessApp(
+        prefs: prefs,
+        links: links.stream,
+        push: phone,
+        send: servers.send,
+      ),
+    );
+    expect(find.text('Your mail keeps arriving.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back.'), findsOneWidget);
   });
 
   testWidgets('email and password: the session goes to the web view', (
@@ -297,7 +411,13 @@ void main() {
     });
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
-      MailLessApp(prefs: prefs, links: links.stream, send: servers.send),
+      MailLessApp(
+        prefs: prefs,
+        links: links.stream,
+        push: phone,
+        send: servers.send,
+        splash: Duration.zero,
+      ),
     );
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
@@ -312,14 +432,139 @@ void main() {
     });
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
-      MailLessApp(prefs: prefs, links: links.stream, send: servers.send),
+      MailLessApp(
+        prefs: prefs,
+        links: links.stream,
+        push: phone,
+        send: servers.send,
+      ),
     );
     expect(web.loaded.single, 'https://mailless.harshalkudale.com/mail');
     expect(find.byType(TextButton), findsNothing);
     expect(servers.asked, isEmpty);
   });
 
+  const signedIn = <String, Object>{'onboarded': true, 'signed_in': true};
+  const registered =
+      'PUT https://mailless.harshalkudale.com/api/admin/push '
+      '{token: this-phone, new_messages: true, relay_failures: true, '
+      'previews: true, muted: []}';
+
+  testWidgets('notifications are asked for once, then registered', (
+    tester,
+  ) async {
+    phone.built = true;
+    final prefs = await open(tester, {'onboarded': true});
+    await press(tester, 'Sign in');
+    expect(find.text('Hear the post arrive.'), findsOneWidget);
+    await press(tester, 'Turn on notifications');
+    expect(phone.asks, 1);
+    expect(servers.asked.last, registered);
+    expect(servers.cookies.last, 'cmfr_session=s');
+    expect(prefs.getString('push_token'), 'this-phone');
+
+    // Signing out stops them, without needing the session.
+    web.moveTo('https://mailless.harshalkudale.com/login');
+    await tester.pumpAndSettle();
+    expect(
+      servers.asked,
+      contains(
+        'POST https://mailless.harshalkudale.com/api/push/forget '
+        '{token: this-phone}',
+      ),
+    );
+    expect(phone.dropped, 1);
+    expect(prefs.getString('push_token'), null);
+  });
+
+  testWidgets('"Not now" registers nothing and is not asked again', (
+    tester,
+  ) async {
+    phone.built = true;
+    await open(tester, {'onboarded': true});
+    await press(tester, 'Sign in');
+    await press(tester, 'Not now');
+    expect(phone.asks, 0);
+    web.moveTo('https://mailless.harshalkudale.com/login');
+    await tester.pumpAndSettle();
+    await press(tester, 'Sign in');
+    expect(find.text('Hear the post arrive.'), findsNothing);
+    expect(servers.asked.where((a) => a.contains('/push')), isEmpty);
+  });
+
+  testWidgets('no question where the service sends nothing', (tester) async {
+    phone.built = true;
+    servers.push = false;
+    await open(tester, signedIn);
+    expect(find.text('Hear the post arrive.'), findsNothing);
+    expect(servers.asked.where((a) => a.contains('/push')), isEmpty);
+  });
+
+  testWidgets('App settings, from the dashboard: choices are sent on', (
+    tester,
+  ) async {
+    phone
+      ..built = true
+      ..permitted = true;
+    final prefs = await open(tester, signedIn);
+    web.post('MailLessAppSettings', 'open');
+    await wait(tester);
+    expect(find.text('App settings'), findsOneWidget);
+    expect(find.text('9.9.9'), findsOneWidget);
+    await press(tester, 'Billing worker');
+    await press(tester, 'Show sender and subject');
+    expect(prefs.getStringList('notify_muted'), ['i2']);
+    expect(
+      servers.asked.last,
+      registered
+          .replaceFirst('previews: true', 'previews: false')
+          .replaceFirst('muted: []', 'muted: [i2]'),
+    );
+  });
+
+  testWidgets('App settings on your own server, and changing server', (
+    tester,
+  ) async {
+    phone.built = true;
+    final prefs = await open(tester, {
+      ...signedIn,
+      'server': 'https://mail.example.com',
+    });
+    web.post('MailLessAppSettings', 'open');
+    await wait(tester);
+    expect(find.text('Not on your own server yet'), findsOneWidget);
+    expect(
+      find.text('mail.example.com · Change signs you out'),
+      findsOneWidget,
+    );
+    await press(tester, 'Change');
+    expect(find.text('Welcome back.'), findsOneWidget);
+    expect(prefs.getString('server'), null);
+    expect(prefs.getBool('signed_in'), false);
+    expect(servers.asked.where((a) => a.contains('/push')), isEmpty);
+  });
+
+  testWidgets('a tapped notification opens its message', (tester) async {
+    phone
+      ..built = true
+      ..permitted = true;
+    await open(tester, signedIn);
+    phone.taps.add((inbox: 'i1', message: 'm-1'));
+    await wait(tester);
+    expect(
+      web.loaded.last,
+      'https://mailless.harshalkudale.com/mail/inbox/i1?m=m-1',
+    );
+    // Nothing that isn't an id gets into the address.
+    phone.taps.add((inbox: '../settings', message: 'm-1'));
+    await wait(tester);
+    expect(web.loaded.last, endsWith('?m=m-1'));
+    expect(web.loaded, hasLength(2));
+  });
+
   testWidgets('a server address is checked before it is used', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    addTearDown(tester.view.reset);
     var answers = false;
     String? chosen;
     await tester.pumpWidget(
@@ -357,9 +602,10 @@ void main() {
     await tester.tap(find.text('Connect'));
     await tester.pumpAndSettle();
     expect(find.textContaining('didn\'t answer like'), findsOneWidget);
+    expect(find.text('Couldn\'t reach it.'), findsOneWidget);
 
     answers = true;
-    await tester.tap(find.text('Connect'));
+    await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(chosen, 'https://mail.example.com');
   });

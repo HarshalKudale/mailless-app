@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's mark, 96dp in the middle of the 288dp Android 12 gives a splash icon, so the Flutter splash that
+     follows has it in the same place. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path
+        android:fillColor="@color/mark"
+        android:pathData="M120,96H168A24,24 0,0 1,192 120V168A24,24 0,0 1,168 192H120A24,24 0,0 1,96 168V120A24,24 0,0 1,120 96Z" />
+    <path
+        android:pathData="M128.25,128.25H159.75A4.5,4.5 0,0 1,164.25 132.75V155.25A4.5,4.5 0,0 1,159.75 159.75H128.25A4.5,4.5 0,0 1,123.75 155.25V132.75A4.5,4.5 0,0 1,128.25 128.25ZM123.75,132.75L144,146.25L164.25,132.75"
+        android:strokeColor="@color/on_mark"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.5" />
+</vector>

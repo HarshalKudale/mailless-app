@@ -4,6 +4,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../theme.dart';
 import 'page.dart';
 
 class SetPasswordScreen extends StatefulWidget {
@@ -49,10 +50,10 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> with Sending {
         'New password',
         _password,
         secret: true,
-        help: 'At least $shortestPassword characters.',
         autofill: AutofillHints.newPassword,
         onSubmitted: _save,
       ),
+      _Length(_password),
       Failure(error),
       Submit('Save and sign in', busy: busy, onTap: _save),
       TextButton(
@@ -60,5 +61,52 @@ class _SetPasswordScreenState extends State<SetPasswordScreen> with Sending {
         child: const Text('Back to sign in'),
       ),
     ],
+  );
+}
+
+/// How far a password is from being long enough.
+class _Length extends StatelessWidget {
+  const _Length(this.password);
+  final TextEditingController password;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: password,
+    builder: (context, value, _) {
+      final p = context.paint;
+      final enough = value.text.length >= shortestPassword;
+      final thirds = (value.text.length * 3 / shortestPassword).floor();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                for (var i = 0; i < 3; i++)
+                  Expanded(
+                    child: Container(
+                      height: 5,
+                      margin: EdgeInsets.only(right: i < 2 ? 6 : 0),
+                      decoration: BoxDecoration(
+                        color: i < thirds
+                            ? (enough ? p.ok : p.primary)
+                            : p.line,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'At least $shortestPassword characters.'
+              '${enough ? ' Long enough.' : ''}',
+              style: TextStyle(fontSize: 13, color: p.muted),
+            ),
+          ],
+        ),
+      );
+    },
   );
 }

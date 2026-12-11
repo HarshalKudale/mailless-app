@@ -6,6 +6,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Notifications need this file from your Firebase project (README). It is not in
+// git: the release workflow writes it. Without it the app builds, and has none.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 // android/key.properties names the release key. It is not in git: the release
 // workflow writes it. Without it, release builds are signed with the debug key.
 val keyProperties = Properties().apply {

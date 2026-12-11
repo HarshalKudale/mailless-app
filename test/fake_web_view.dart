@@ -6,6 +6,11 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 class FakeWebViews extends WebViewPlatform {
   final loaded = <String>[];
   _Delegate? _delegate;
+  final _channels = <String, void Function(JavaScriptMessage)>{};
+
+  /// The page posting to one of the app's channels.
+  void post(String channel, [String message = '']) =>
+      _channels[channel]!(JavaScriptMessage(message: message));
 
   void moveTo(String url) => _delegate!.urlChanged!(UrlChange(url: url));
 
@@ -35,7 +40,8 @@ class _Controller extends PlatformWebViewController {
   @override
   Future<void> setJavaScriptMode(JavaScriptMode mode) async {}
   @override
-  Future<void> addJavaScriptChannel(JavaScriptChannelParams params) async {}
+  Future<void> addJavaScriptChannel(JavaScriptChannelParams params) async =>
+      views._channels[params.name] = params.onMessageReceived;
   @override
   Future<void> setPlatformNavigationDelegate(
     PlatformNavigationDelegate handler,

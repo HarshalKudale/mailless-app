@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The website's colours, for what Android draws before the app does (lib/theme.dart). -->
+<resources>
+    <color name="page">#110F0D</color>
+    <color name="mark">#F68C36</color>
+    <color name="on_mark">#190F0A</color>
+</resources>

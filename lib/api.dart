@@ -1,5 +1,5 @@
-/// The handful of server routes that sign someone in. Everything after that is
-/// the website's business.
+/// The handful of server routes the app calls itself: signing someone in, and
+/// the phone's notifications. Everything else is the website's business.
 library;
 
 import 'dart:async';
@@ -19,17 +19,30 @@ class Reply {
   final String? location;
 }
 
-typedef Send = Future<Reply> Function(String method, Uri url, Object? body);
+typedef Send = Future<Reply> Function(
+  String method,
+  Uri url,
+  Object? body, {
+  String? cookie,
+});
 
 /// No `Origin` is sent, which is what the server's cross-origin check expects of
 /// something that isn't a web page. Redirects aren't followed: a password must
 /// not travel to another host.
-Future<Reply> sendOverHttp(String method, Uri url, Object? body) async {
+Future<Reply> sendOverHttp(
+  String method,
+  Uri url,
+  Object? body, {
+  String? cookie,
+}) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
   try {
     return await () async {
       final request = await client.openUrl(method, url);
       request.followRedirects = false;
+      if (cookie != null) {
+        request.headers.set(HttpHeaders.cookieHeader, cookie);
+      }
       if (body != null) {
         request.headers.contentType = ContentType.json;
         request.add(utf8.encode(jsonEncode(body)));
@@ -78,6 +91,9 @@ enum Mode {
   accounts,
 }
 
+/// An inbox, as much of it as App settings lists.
+typedef Inbox = ({String id, String name});
+
 class ServerInfo {
   const ServerInfo(
     this.mode, {
@@ -85,6 +101,7 @@ class ServerInfo {
     this.googleClientId,
     this.terms,
     this.privacy,
+    this.push = false,
   });
   final Mode mode;
 
@@ -92,6 +109,9 @@ class ServerInfo {
   /// ask Google for, and the operator's own pages.
   final bool email;
   final String? googleClientId, terms, privacy;
+
+  /// Accounts only: whether the service sends notifications.
+  final bool push;
 }
 
 class Api {
@@ -99,9 +119,14 @@ class Api {
   final Uri origin;
   final Send send;
 
-  Future<Reply> _ask(String method, String path, [Object? body]) async {
+  Future<Reply> _ask(
+    String method,
+    String path, [
+    Object? body,
+    String? cookie,
+  ]) async {
     try {
-      return await send(method, origin.resolve(path), body);
+      return await send(method, origin.resolve(path), body, cookie: cookie);
     } on TlsException {
       throw ApiError('The secure connection failed. Check the address.');
     } on TimeoutException {
@@ -134,14 +159,17 @@ class Api {
       googleClientId: text('google_client_id'),
       terms: text('terms'),
       privacy: text('privacy'),
+      push: extra['push'] == true,
     );
   }
 
   /// Returns the cookies the server set: for the routes that sign in, that is
   /// the session.
-  Future<List<String>> _post(String path, Map<String, String> body) async {
-    final reply = await _ask('POST', path, body);
-    if (reply.status == 200 && reply.body?['ok'] == true) return reply.cookies;
+  Future<List<String>> _post(String path, Map<String, String> body) async =>
+      _answered(await _ask('POST', path, body)).cookies;
+
+  Reply _answered(Reply reply) {
+    if (reply.status == 200 && reply.body?['ok'] == true) return reply;
     final error = reply.body?['error'];
     final told = error is Map ? error : const {};
     throw ApiError(
@@ -150,6 +178,28 @@ class Api {
       field: told['field'] as String?,
     );
   }
+
+  // As someone signed in: [session] is the web view's cookies.
+  Future<List<Inbox>> inboxes(String? session) async {
+    final reply = _answered(
+      await _ask('GET', '/api/admin/inboxes', null, session),
+    );
+    final list = reply.body?['inboxes'];
+    return [
+      for (final inbox in list is List ? list : const [])
+        if (inbox case {'id': final String id, 'name': final String name})
+          (id: id, name: name),
+    ];
+  }
+
+  Future<void> registerDevice(
+    String? session,
+    Map<String, Object> device,
+  ) async => _answered(await _ask('PUT', '/api/admin/push', device, session));
+
+  /// Needs no session: by now it may be gone.
+  Future<void> forgetDevice(String token) async =>
+      _answered(await _ask('POST', '/api/push/forget', {'token': token}));
 
   // MailLess Cloud.
   Future<List<String>> emailSignIn(String email, String password) =>

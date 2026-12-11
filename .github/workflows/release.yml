@@ -43,6 +43,13 @@ jobs:
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=mailless\nkeyPassword=%s\n' \
             "$RUNNER_TEMP/release.p12" "$PASSWORD" "$PASSWORD" > android/key.properties
 
+      - name: Set up notifications
+        env:
+          SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [[ -n "$SERVICES" ]]; then printf '%s' "$SERVICES" > android/app/google-services.json
+          else echo "::warning::No GOOGLE_SERVICES_JSON secret, so this build has no notifications"; fi
+
       - name: Build
         run: |
           # Android only installs an update with a higher build number. All the APKs

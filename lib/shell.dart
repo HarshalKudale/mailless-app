@@ -9,6 +9,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'browsing.dart';
+import 'splash.dart';
+import 'theme.dart';
+import 'ui.dart';
 
 /// What the page has to tell the app: that it made a file, which a web view can't
 /// save itself, or that it changed between light and dark.
@@ -65,6 +68,8 @@ class Shell extends StatefulWidget {
     required this.cloud,
     required this.onSignedOut,
     required this.onLeave,
+    required this.onAppSettings,
+    required this.goTo,
   });
 
   final Uri home;
@@ -73,6 +78,12 @@ class Shell extends StatefulWidget {
 
   /// To the other kind of server, offered when this one can't be used.
   final VoidCallback onLeave;
+
+  /// Asked for from the dashboard's menu.
+  final VoidCallback onAppSettings;
+
+  /// A page to move to, from a tapped notification. Taken once.
+  final ValueNotifier<Uri?> goTo;
 
   @override
   State<Shell> createState() => _ShellState();
@@ -96,7 +107,17 @@ class _ShellState extends State<Shell> {
   @override
   void initState() {
     super.initState();
-    _web = _open(widget.home.resolve('/mail'));
+    _web = _open(widget.goTo.value ?? widget.home.resolve('/mail'));
+    widget.goTo.value = null;
+    widget.goTo.addListener(_go);
+  }
+
+  void _go() {
+    final page = widget.goTo.value;
+    if (page == null) return;
+    widget.goTo.value = null;
+    setState(() => _failed = false);
+    _web.loadRequest(page);
   }
 
   WebViewController _open(Uri page) {
@@ -104,6 +125,11 @@ class _ShellState extends State<Shell> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       // The website also looks for this name, to tell it is inside the app.
       ..addJavaScriptChannel('MailLessApp', onMessageReceived: _fromPage)
+      // The website shows a way to the app's settings where it finds this one.
+      ..addJavaScriptChannel(
+        'MailLessAppSettings',
+        onMessageReceived: (_) => _settings(),
+      )
       ..setNavigationDelegate(
         NavigationDelegate(
           onNavigationRequest: _decide,
@@ -124,8 +150,16 @@ class _ShellState extends State<Shell> {
       ..loadRequest(page);
   }
 
+  Future<void> _settings() async {
+    final url = Uri.tryParse(await _web.currentUrl() ?? '');
+    if (mounted && url != null && _browsing.isHome(url)) {
+      widget.onAppSettings();
+    }
+  }
+
   @override
   void dispose() {
+    widget.goTo.removeListener(_go);
     _settled?.cancel();
     super.dispose();
   }
@@ -296,13 +330,15 @@ class _ShellState extends State<Shell> {
                     children: [
                       WebViewWidget(key: ObjectKey(_web), controller: _web),
                       if (_loading)
-                        ColoredBox(
-                          color: paper,
-                          child: const Center(
-                            child: CircularProgressIndicator(),
+                        const ColoredBoxOfPage(
+                          child: Column(
+                            children: [
+                              Expanded(child: SplashBody()),
+                              AirEdge(),
+                            ],
                           ),
                         ),
-                      if (_failed) _unreachable(theme, paper),
+                      if (_failed) _unreachable(),
                     ],
                   ),
                 ),
@@ -321,36 +357,52 @@ class _ShellState extends State<Shell> {
     );
   }
 
-  Widget _unreachable(ThemeData theme, Color paper) => ColoredBox(
-    color: paper,
-    child: Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.cloud_off, size: 40),
-            const SizedBox(height: 14),
-            Text('Can\'t reach MailLess', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 6),
-            Text(
-              '${widget.home.host} didn\'t answer. Check your connection.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 18),
-            FilledButton(
-              onPressed: () {
-                setState(() {
-                  _failed = false;
-                  _loading = true;
-                });
-                _web.loadRequest(widget.home.resolve('/mail'));
-              },
-              child: const Text('Try again'),
-            ),
-          ],
-        ),
-      ),
+  Widget _unreachable() => ColoredBoxOfPage(
+    child: Column(
+      children: [
+        const AirEdge(),
+        Expanded(child: _undelivered()),
+      ],
     ),
   );
+
+  Widget _undelivered() => Fill(
+    children: [
+      const Spacer(),
+      const Center(child: Stamp('NOT\nDELIVERED')),
+      const SizedBox(height: 30),
+      Text(
+        'Can\'t reach MailLess',
+        textAlign: TextAlign.center,
+        style: headline(context, 30),
+      ),
+      const SizedBox(height: 10),
+      Text(
+        '${widget.home.host} didn\'t answer. Check your connection.',
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 17, color: context.paint.muted),
+      ),
+      const Spacer(),
+      FilledButton(
+        onPressed: () {
+          setState(() {
+            _failed = false;
+            _loading = true;
+          });
+          _web.loadRequest(widget.home.resolve('/mail'));
+        },
+        child: const Text('Try again'),
+      ),
+    ],
+  );
+}
+
+/// The app's page colour behind what stands in for the website.
+class ColoredBoxOfPage extends StatelessWidget {
+  const ColoredBoxOfPage({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      ColoredBox(color: context.paint.bg, child: child);
 }
