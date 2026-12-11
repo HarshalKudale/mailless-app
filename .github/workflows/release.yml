@@ -8,9 +8,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  # One release build at a time per tag or branch; never cancelled halfway.
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Check the tag and the signing secrets
         env:
