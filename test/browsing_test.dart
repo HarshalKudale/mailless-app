@@ -29,10 +29,7 @@ void main() {
 
   test('a saved address is checked again before it is used', () {
     expect(savedServer(null), isNull);
-    expect(
-      savedServer('https://mail.example.com'),
-      'https://mail.example.com',
-    );
+    expect(savedServer('https://mail.example.com'), 'https://mail.example.com');
     expect(savedServer('http://10.0.0.4:8787'), 'http://10.0.0.4:8787');
     expect(savedServer('http://mail.example.com'), isNull);
     expect(savedServer('nonsense address'), isNull);
