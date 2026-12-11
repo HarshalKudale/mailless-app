@@ -9,7 +9,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'browsing.dart';
-import 'server.dart';
 
 /// What the page has to tell the app: that it made a file, which a web view can't
 /// save itself, or that it changed between light and dark.
@@ -57,32 +56,23 @@ const _paperColour = '''
 })()
 ''';
 
-/// Whether MailLess Cloud's front page is showing. The address `/` alone doesn't
-/// say: signed in, it is also where the page waits before moving on.
-const _onFrontPage =
-    "location.pathname === '/' && !!document.querySelector('.public')";
-
-/// The website of one MailLess, filling the screen. Signed out, a line under it
-/// offers the other kind of server.
+/// The website of one MailLess, signed in, filling the screen. Signing in is not
+/// its job: the moment the website asks for it, the app takes over.
 class Shell extends StatefulWidget {
   const Shell({
     super.key,
     required this.home,
     required this.cloud,
-    required this.signedIn,
-    required this.onSignedIn,
-    required this.onServer,
+    required this.onSignedOut,
+    required this.onLeave,
   });
 
   final Uri home;
   final bool cloud;
+  final VoidCallback onSignedOut;
 
-  /// As it was when the app was last open.
-  final bool signedIn;
-  final ValueChanged<bool> onSignedIn;
-
-  /// Null for MailLess Cloud, otherwise the origin of your own.
-  final ValueChanged<String?> onServer;
+  /// To the other kind of server, offered when this one can't be used.
+  final VoidCallback onLeave;
 
   @override
   State<Shell> createState() => _ShellState();
@@ -94,17 +84,19 @@ class _ShellState extends State<Shell> {
 
   /// The page of its own the app was last on, to go back to from anywhere else.
   Uri? _left;
-  late bool _signedOut = !widget.signedIn;
+  bool _gone = false;
+
+  /// On Cloudflare Access's sign-in, which only the web view can show.
+  bool _atAccess = false;
   bool _loading = true;
   bool _failed = false;
   Color? _paper;
-  Timer? _atRoot;
   Timer? _settled;
 
   @override
   void initState() {
     super.initState();
-    _web = _open(widget.home.resolve(widget.signedIn ? '/mail' : '/login'));
+    _web = _open(widget.home.resolve('/mail'));
   }
 
   WebViewController _open(Uri page) {
@@ -134,7 +126,6 @@ class _ShellState extends State<Shell> {
 
   @override
   void dispose() {
-    _atRoot?.cancel();
     _settled?.cancel();
     super.dispose();
   }
@@ -144,17 +135,10 @@ class _ShellState extends State<Shell> {
     if (!request.isMainFrame) return NavigationDecision.navigate;
     final url = Uri.tryParse(request.url);
     if (url == null) return NavigationDecision.prevent;
-    switch (_browsing.decide(url)) {
-      case Where.inside:
-        return NavigationDecision.navigate;
-      case Where.google:
-        _say(
-          'Google sign-in doesn\'t work inside apps. Use your email and '
-          'password; “Forgot it?” sets one.',
-        );
-      case Where.outside:
-        unawaited(_openOutside(url));
+    if (_browsing.decide(url) == Where.inside) {
+      return NavigationDecision.navigate;
     }
+    unawaited(_openOutside(url));
     return NavigationDecision.prevent;
   }
 
@@ -172,23 +156,16 @@ class _ShellState extends State<Shell> {
     final url = Uri.tryParse(address ?? '');
     if (url == null || !mounted) return;
     _browsing.arrived(url);
+    final access = url.host.endsWith('.cloudflareaccess.com');
+    if (access != _atAccess) setState(() => _atAccess = access);
     if (!_browsing.isHome(url)) return;
     _left = url;
-    _atRoot?.cancel();
-    final signedOut = signedOutPage(url.path);
-    if (signedOut == null) {
-      // The app has no use for the front page.
-      if (widget.cloud) {
-        _atRoot = Timer.periodic(const Duration(seconds: 1), (timer) async {
-          final front = await _web.runJavaScriptReturningResult(_onFrontPage);
-          if (!mounted || !timer.isActive || '$front' != 'true') return;
-          timer.cancel();
-          await _web.loadRequest(widget.home.resolve('/login'));
-        });
+    if (signedOutPage(url.path)) {
+      if (!_gone) {
+        _gone = true;
+        widget.onSignedOut();
       }
-    } else if (signedOut != _signedOut) {
-      setState(() => _signedOut = signedOut);
-      widget.onSignedIn(!signedOut);
+      return;
     }
     // Once more after the page has drawn itself: it may still be waiting to know
     // who is signed in.
@@ -268,9 +245,7 @@ class _ShellState extends State<Shell> {
       if (isFirstScreen(url)) return SystemNavigator.pop();
     }
     if (await _web.canGoBack()) return _web.goBack();
-    if (home && !_signedOut) {
-      return _web.loadRequest(widget.home.resolve('/mail'));
-    }
+    if (home) return _web.loadRequest(widget.home.resolve('/mail'));
     await SystemNavigator.pop();
   }
 
@@ -285,18 +260,6 @@ class _ShellState extends State<Shell> {
       _loading = true;
       _web = _open(page);
     });
-  }
-
-  Future<void> _switch() async {
-    if (!widget.cloud) return widget.onServer(null);
-    final server = await Navigator.push<String>(
-      context,
-      MaterialPageRoute(builder: (_) => const ServerScreen()),
-    );
-    // MailLess Cloud's own address is not a self-deployed one.
-    if (server != null && server != widget.home.origin) {
-      widget.onServer(server);
-    }
   }
 
   void _say(String text) {
@@ -343,9 +306,9 @@ class _ShellState extends State<Shell> {
                     ],
                   ),
                 ),
-                if ((_signedOut || _failed) && !typing)
+                if ((_atAccess || _failed) && !typing)
                   TextButton(
-                    onPressed: _switch,
+                    onPressed: widget.onLeave,
                     child: Text(
                       widget.cloud ? 'Use self deployed' : 'Use MailLess Cloud',
                     ),
@@ -381,9 +344,7 @@ class _ShellState extends State<Shell> {
                   _failed = false;
                   _loading = true;
                 });
-                _web.loadRequest(
-                  widget.home.resolve(_signedOut ? '/login' : '/mail'),
-                );
+                _web.loadRequest(widget.home.resolve('/mail'));
               },
               child: const Text('Try again'),
             ),

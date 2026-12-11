@@ -38,10 +38,6 @@ void main() {
     expect(go(b, 'https://resend.com/domains'), Where.outside);
     expect(go(b, 'https://dash.cloudflare.com/profile'), Where.outside);
     expect(go(b, 'https://checkout.dodopayments.com/buy/x'), Where.outside);
-    expect(
-      go(b, 'https://mail.example.com/api/auth/google/start'),
-      Where.google,
-    );
   });
 
   test('a sign-in that leaves and comes back is followed', () {
@@ -61,14 +57,28 @@ void main() {
     for (final path in ['/login', '/signup', '/reset', '/set-password']) {
       expect(signedOutPage(path), true, reason: path);
     }
-    expect(signedOutPage('/mail'), false);
-    expect(signedOutPage('/inboxes/new'), false);
-    expect(signedOutPage('/'), null);
+    for (final path in ['/', '/mail', '/inboxes/new']) {
+      expect(signedOutPage(path), false, reason: path);
+    }
     bool first(String path) =>
         isFirstScreen(Uri.parse('https://m.example.com$path'));
     expect(first('/mail'), true);
-    expect(first('/login?back=%2Fmail'), true);
     expect(first('/mail?m=abc'), false); // an open message closes first
     expect(first('/settings'), false);
+  });
+
+  test('only MailLess Cloud\'s set-password link carries a token', () {
+    final cloud = Uri.parse('https://mailless.example.com');
+    String? token(String link) => passwordToken(Uri.parse(link), cloud);
+    expect(token('https://mailless.example.com/set-password#token=abc'), 'abc');
+    for (final other in [
+      'https://mailless.example.com/set-password',
+      'https://mailless.example.com/set-password#token=',
+      'https://mailless.example.com/login#token=abc',
+      'https://evil.example.com/set-password#token=abc',
+      'http://mailless.example.com/set-password#token=abc',
+    ]) {
+      expect(token(other), null, reason: other);
+    }
   });
 }

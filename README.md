@@ -2,9 +2,9 @@
 
 The phone app for [MailLess](https://github.com/HarshalKudale/mailless), an inbox for contact forms and webhooks.
 
-It is the MailLess website in an app: a welcome screen, then the sign-in page of **MailLess Cloud**, then the dashboard on
-the whole screen. *Use self deployed*, under the sign-in page, switches to your own instance. The screens, and anything new
-in them, come from the server you sign in to, so the app doesn't need an update when the web dashboard changes.
+Signing in happens on the app's own screens: **MailLess Cloud** with Google or email and password, or, through
+*Use self deployed*, your own instance. After that the app is the MailLess website, on the whole screen. The dashboard, and
+anything new in it, comes from the server you signed in to, so the app doesn't need an update when the web dashboard changes.
 
 ## Install (Android)
 
@@ -12,18 +12,21 @@ Download an APK from the [latest release](https://github.com/HarshalKudale/maill
 phone. Android asks you to allow installs from your browser the first time. Most phones want the `arm64-v8a` file; the
 `universal` one works on all of them.
 
-Updating from 0.1: choose your server and sign in once more.
+From 0.3 the app has a new ID, `com.hkware.mailless`, so it installs beside an older version instead of updating it.
+Uninstall the old one and sign in again.
 
 ## Signing in
 
-- **Google sign-in doesn't work inside apps**; Google blocks it. Use your email and password. An account made with Google
-  gets a password from *Forgot it?*. This also applies to Cloudflare's own sign-in when you connect an account: a Cloudflare
-  account that only signs in with Google has to be connected from a browser.
-- **Creating an account or resetting the password** sends an email link, which opens in your browser. Finish there, then sign
-  in to the app.
-- **Your own server** must be `https://`. Plain `http://` is accepted only for `localhost` and local-network addresses.
-- **Cloudflare Access** in front of your own server: its sign-in opens in the app, but this hasn't been tried. Signing in to
-  Access with Google won't work.
+- **Google** uses Android's own account picker. It needs a phone with Google Play services.
+- **Creating an account or resetting the password** sends an email link. Opened on the phone, it comes to the app, which
+  asks for the new password. If it opens in the browser instead, finish there and sign in to the app.
+- **Your own server**: the app signs you in, sets the first password of a new instance, and resets a forgotten one with the
+  `ADMIN_PASSWORD` secret. It must be `https://`; plain `http://` is accepted only for `localhost` and local-network
+  addresses.
+- **Cloudflare Access** in front of your own server: its sign-in is Cloudflare's web page, shown in the app. This hasn't
+  been tried. Signing in to Access with Google won't work there.
+- Cloudflare's sign-in, when you connect an account, also stays in the app. A Cloudflare account that only signs in with
+  Google has to be connected from a browser.
 - The session is the website's: a cookie in the app's web view, which ends after 7 days. The app stores no password.
 
 ## What the app adds to the website
@@ -57,8 +60,14 @@ round) without uninstalling first.
 Push a version tag. The [release workflow](.github/workflows/release.yml) tests, builds, signs and publishes the APKs:
 
 ```bash
-git tag v0.2.0 && git push origin v0.2.0
+git tag v0.3.0 && git push origin v0.3.0
 ```
+
+To try a build first, run the same workflow by hand (`gh workflow run release.yml`). It signs the APKs with the release key
+and keeps them with the run, without publishing anything.
+
+Google sign-in and the emailed link recognise the app by that key. For another key, change the fingerprint in the service's
+`worker/phone-app.ts` and in its Google *Android* client; a build signed with the debug key gets neither.
 
 It needs two repository secrets: `ANDROID_KEYSTORE_BASE64` (a PKCS12 keystore with the alias `mailless`) and
 `ANDROID_KEYSTORE_PASSWORD`. Keep a backup of the keystore: without it, no new version can update an installed one.
@@ -80,10 +89,16 @@ Point the app at another deployment (a local `wrangler dev`, say) with `--dart-d
 
 ## Working with the web app
 
-`lib/` is only the shell. The one thing the website knows about it is the JavaScript channel named `MailLessApp`: when that
-exists, the page leaves out Google sign-in. The shell, in turn, relies on a few things in the website:
+The app has its own screens only for signing in (`lib/sign_in/`). They call these routes, and hand the `Set-Cookie`
+headers they answer with to the web view:
 
-- the signed-out pages are `/login`, `/signup`, `/reset` and `/set-password` (that is where *Use self deployed* shows);
+- MailLess Cloud: `/api/auth/email/login`, `/link`, `/password`, and `/api/auth/google/app`;
+- your own instance: `/api/admin/login`, `/setup`, `/recover`;
+- both: `/api/admin/session`, which says how to sign in.
+
+The website knows the app by the JavaScript channel named `MailLessApp`. The app, in turn, relies on a few things in it:
+
+- being signed out shows as `/login`, `/signup`, `/reset` or `/set-password`, which is when the app takes over again;
 - exports are downloaded through a `blob:` link with a `download` name;
 - dark mode is a class on `<html>`;
 - an open dialog or menu has a `dialog`, `alertdialog`, `menu` or `listbox` role and closes on Escape.

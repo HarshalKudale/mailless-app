@@ -7,9 +7,6 @@ enum Where {
 
   /// Handed to the phone: the browser, or the mail app.
   outside,
-
-  /// Google refuses to sign anyone in from inside another app.
-  google,
 }
 
 /// Keeps the web view on one MailLess. The exception is a sign-in that leaves and
@@ -27,7 +24,6 @@ class Browsing {
 
   Where decide(Uri url) {
     if (isHome(url)) {
-      if (url.path.startsWith('/api/auth/google')) return Where.google;
       _away = false;
       return Where.inside;
     }
@@ -46,14 +42,21 @@ class Browsing {
   }
 }
 
-/// Whether a path is one of the signed-out pages. Null for `/`, which only passes
-/// through to one or the other.
-bool? signedOutPage(String path) => switch (path) {
-  '/login' || '/signup' || '/reset' || '/set-password' => true,
-  '/' => null,
-  _ => false,
-};
+/// Whether the website is asking someone to sign in, which is the app's job.
+bool signedOutPage(String path) =>
+    const {'/login', '/signup', '/reset', '/set-password'}.contains(path);
 
 /// Where Back leaves the app rather than going to an earlier page.
-bool isFirstScreen(Uri url) =>
-    url.path == '/login' || (url.path == '/mail' && !url.hasQuery);
+bool isFirstScreen(Uri url) => url.path == '/mail' && !url.hasQuery;
+
+/// The token of an emailed set-password link to MailLess Cloud, or null for any
+/// other link.
+String? passwordToken(Uri link, Uri cloud) {
+  if (link.scheme != cloud.scheme ||
+      link.host != cloud.host ||
+      link.path != '/set-password') {
+    return null;
+  }
+  final token = Uri.splitQueryString(link.fragment)['token'];
+  return token == null || token.isEmpty ? null : token;
+}

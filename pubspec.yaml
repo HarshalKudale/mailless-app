@@ -3,7 +3,7 @@ description: "Phone app for MailLess: the website, as an app."
 publish_to: 'none'
 
 # The release workflow overrides both from the tag and its run number.
-version: 0.2.0+2
+version: 0.3.0+4
 
 environment:
   sdk: ^3.14.0
@@ -16,6 +16,8 @@ dependencies:
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
   share_plus: ^13.3.1
+  google_sign_in: ^7.2.0
+  app_links: ^7.2.2
 
 dev_dependencies:
   flutter_test:

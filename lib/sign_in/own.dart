@@ -1,0 +1,188 @@
+/// Signing in to your own instance.
+library;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../api.dart';
+import '../device.dart';
+import 'cloud.dart';
+import 'page.dart';
+
+class OwnSignIn extends StatefulWidget {
+  const OwnSignIn({
+    super.key,
+    required this.api,
+    required this.google,
+    required this.onSignedIn,
+    required this.footer,
+  });
+
+  final Api api;
+  final AskGoogle google;
+  final Future<void> Function(List<String> cookies) onSignedIn;
+
+  /// The way back to MailLess Cloud.
+  final Widget footer;
+
+  @override
+  State<OwnSignIn> createState() => _OwnSignInState();
+}
+
+class _OwnSignInState extends State<OwnSignIn> with Sending {
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  final _secret = TextEditingController();
+
+  /// Null until the instance has said how it signs people in.
+  Mode? _mode;
+  bool _forgot = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ask();
+  }
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _confirm.dispose();
+    _secret.dispose();
+    super.dispose();
+  }
+
+  Future<void> _ask() => send(() async {
+    final mode = (await widget.api.info()).mode;
+    // Access signs people in on a page of its own, which the web view shows.
+    if (mode == Mode.access) return widget.onSignedIn(const []);
+    _mode = mode;
+  });
+
+  Future<void> _signIn() => send(() async {
+    await widget.onSignedIn(await widget.api.signIn(_password.text));
+  });
+
+  /// A password being chosen: long enough, and typed the same twice.
+  void _checkNew() {
+    if (_password.text.length < shortestPassword) {
+      throw ApiError('Use at least $shortestPassword characters.');
+    }
+    if (_password.text != _confirm.text) {
+      throw ApiError('The passwords don\'t match.');
+    }
+  }
+
+  Future<void> _setUp() async {
+    var taken = false;
+    await send(() async {
+      _checkNew();
+      try {
+        await widget.onSignedIn(await widget.api.setUp(_password.text));
+      } on ApiError catch (e) {
+        if (e.code != 'already_set_up') rethrow;
+        taken = true;
+      }
+    });
+    // Someone else got there first: look again.
+    if (taken && mounted) await _ask();
+  }
+
+  Future<void> _recover() => send(() async {
+    if (_password.text.isNotEmpty || _confirm.text.isNotEmpty) _checkNew();
+    await widget.onSignedIn(
+      await widget.api.recover(_secret.text, _password.text),
+    );
+  });
+
+  void _turn(bool forgot) => startOver(() {
+    _forgot = forgot;
+    _password.clear();
+    _confirm.clear();
+    _secret.clear();
+  });
+
+  List<Widget> _newPassword(String label, VoidCallback onSubmitted) => [
+    Field(label, _password, secret: true, autofill: AutofillHints.newPassword),
+    Field(
+      'Confirm password',
+      _confirm,
+      secret: true,
+      autofill: AutofillHints.newPassword,
+      onSubmitted: onSubmitted,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final host = widget.api.origin.host;
+    return switch (_mode) {
+      null => SignInPage(
+        title: 'Connecting',
+        text: host,
+        footer: widget.footer,
+        children: [
+          Failure(error),
+          Submit('Try again', busy: busy, onTap: _ask),
+        ],
+      ),
+      Mode.accounts => CloudSignIn(
+        api: widget.api,
+        google: widget.google,
+        onSignedIn: widget.onSignedIn,
+        footer: widget.footer,
+      ),
+      Mode.setup => SignInPage(
+        title: 'Set up your dashboard',
+        text:
+            'Choose the password you\'ll use to sign in. Do it now: until a '
+            'password is set, the first person to get here chooses it.',
+        footer: widget.footer,
+        children: [
+          ..._newPassword('New password', _setUp),
+          Failure(error),
+          Submit('Set password and continue', busy: busy, onTap: _setUp),
+        ],
+      ),
+      _ when _forgot => SignInPage(
+        title: 'Reset your password',
+        text:
+            'In Cloudflare, open your Worker, then Settings → Variables and '
+            'Secrets. Add or replace a Secret named ADMIN_PASSWORD, at least '
+            '$shortestPassword characters, and deploy. Then enter it here. To '
+            'change your password too, fill in a new one.',
+        onBack: () => _turn(false),
+        footer: widget.footer,
+        children: [
+          Field('ADMIN_PASSWORD', _secret, secret: true),
+          ..._newPassword('New password (optional)', _recover),
+          Failure(error),
+          Submit('Sign in', busy: busy, onTap: _recover),
+          TextButton(
+            onPressed: () => _turn(false),
+            child: const Text('Back to sign in'),
+          ),
+        ],
+      ),
+      _ => SignInPage(
+        title: 'Sign in',
+        text: host,
+        footer: widget.footer,
+        children: [
+          Field(
+            'Password',
+            _password,
+            secret: true,
+            autofill: AutofillHints.password,
+            onSubmitted: _signIn,
+          ),
+          Failure(error),
+          Submit('Sign in', busy: busy, onTap: _signIn),
+          TextButton(
+            onPressed: () => _turn(true),
+            child: const Text('Forgot password?'),
+          ),
+        ],
+      ),
+    };
+  }
+}
