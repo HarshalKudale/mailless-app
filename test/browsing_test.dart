@@ -27,6 +27,29 @@ void main() {
     }
   });
 
+  test('a saved address is checked again before it is used', () {
+    expect(savedServer(null), isNull);
+    expect(
+      savedServer('https://mail.example.com'),
+      'https://mail.example.com',
+    );
+    expect(savedServer('http://10.0.0.4:8787'), 'http://10.0.0.4:8787');
+    expect(savedServer('http://mail.example.com'), isNull);
+    expect(savedServer('nonsense address'), isNull);
+  });
+
+  test('the cloud address must be https unless it is local', () {
+    expect(
+      cloudOrigin('https://usemailless.com').toString(),
+      'https://usemailless.com',
+    );
+    expect(
+      cloudOrigin('http://localhost:8787').toString(),
+      'http://localhost:8787',
+    );
+    expect(() => cloudOrigin('http://usemailless.com'), throwsFormatException);
+  });
+
   Where go(Browsing b, String url) => b.decide(Uri.parse(url));
 
   test('stays on its own MailLess; everything else goes to the phone', () {

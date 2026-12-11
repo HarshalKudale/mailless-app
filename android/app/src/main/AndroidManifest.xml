@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Cleartext is for an instance on your own network: the app only accepts http:// for local addresses. -->
+    <!-- Cleartext is for an instance on your own network. Android can't limit it to private address ranges, so the app
+         does: it opens http:// only for localhost, .local names and private IPv4 addresses (lib/addresses.dart), checks
+         a saved address again at start, follows no redirects with a password, and keeps the web view on that one origin. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
