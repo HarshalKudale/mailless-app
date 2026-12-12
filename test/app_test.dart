@@ -13,6 +13,9 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 
 import 'fake_web_view.dart';
 
+/// MailLess Cloud, in a build that has one.
+final cloud = Uri.parse('https://mailless.harshalkudale.com');
+
 const _session =
     'cmfr_session=s; Max-Age=604800; Path=/; HttpOnly; Secure; SameSite=Strict';
 
@@ -23,6 +26,9 @@ class _Servers {
   var own = 'password';
   var google = true;
   var push = true;
+
+  /// Whether your own instance has the Firebase secret.
+  var ownPush = true;
   Reply? refuse;
 
   /// The cookie each request carried, in the order of [asked].
@@ -43,6 +49,7 @@ class _Servers {
         body: {
           'mode': cloud ? 'accounts' : own,
           'version': '1.0.0',
+          if (!cloud && ownPush) 'push': true,
           if (cloud)
             'extension': {
               'email': true,
@@ -123,6 +130,7 @@ void main() {
     WidgetTester tester, [
     Map<String, Object> stored = const {},
     AskGoogle? google,
+    bool hasCloud = true,
   ]) async {
     tester.view.physicalSize = const Size(1080, 2400);
     addTearDown(tester.view.reset);
@@ -145,6 +153,7 @@ void main() {
         prefs: prefs,
         links: links.stream,
         push: phone,
+        cloud: hasCloud ? cloud : null,
         send: servers.send,
         splash: Duration.zero,
         google: google ?? (clientId) async => 'token-for-$clientId',
@@ -215,6 +224,7 @@ void main() {
         prefs: prefs,
         links: links.stream,
         push: phone,
+        cloud: cloud,
         send: servers.send,
       ),
     );
@@ -415,6 +425,7 @@ void main() {
         prefs: prefs,
         links: links.stream,
         push: phone,
+        cloud: cloud,
         send: servers.send,
         splash: Duration.zero,
       ),
@@ -436,6 +447,7 @@ void main() {
         prefs: prefs,
         links: links.stream,
         push: phone,
+        cloud: cloud,
         send: servers.send,
       ),
     );
@@ -526,13 +538,15 @@ void main() {
     tester,
   ) async {
     phone.built = true;
+    servers.ownPush = false;
     final prefs = await open(tester, {
       ...signedIn,
       'server': 'https://mail.example.com',
     });
     web.post('MailLessAppSettings', 'open');
     await wait(tester);
-    expect(find.text('Not on your own server yet'), findsOneWidget);
+    // It says what that server is missing, rather than leaving it a mystery.
+    expect(find.text('Not set up on your server'), findsOneWidget);
     expect(
       find.text('mail.example.com · Change signs you out'),
       findsOneWidget,
@@ -542,6 +556,117 @@ void main() {
     expect(prefs.getString('server'), null);
     expect(prefs.getBool('signed_in'), false);
     expect(servers.asked.where((a) => a.contains('/push')), isEmpty);
+  });
+
+  const own = 'https://mail.example.com';
+  const ownRegistered =
+      'PUT $own/api/admin/push '
+      '{token: this-phone, new_messages: true, relay_failures: true, '
+      'previews: true, muted: []}';
+
+  testWidgets('your own server sends notifications too, when it can', (
+    tester,
+  ) async {
+    phone
+      ..built = true
+      ..permitted = true;
+    final prefs = await open(tester, {...signedIn, 'server': own});
+    expect(servers.asked, contains(ownRegistered));
+    expect(prefs.getString('push_origin'), own);
+
+    // A tapped notification opens the message on that server.
+    phone.taps.add((inbox: 'i1', message: 'm-1'));
+    await wait(tester);
+    expect(web.loaded.last, '$own/mail/inbox/i1?m=m-1');
+
+    // Settings lists its inboxes, and says what the app does.
+    web.post('MailLessAppSettings', 'open');
+    await wait(tester);
+    expect(find.text('New messages'), findsOneWidget);
+    expect(find.text('Billing worker'), findsOneWidget);
+  });
+
+  testWidgets('your own server without the secret is not told of the phone', (
+    tester,
+  ) async {
+    phone
+      ..built = true
+      ..permitted = true;
+    servers.ownPush = false;
+    await open(tester, {...signedIn, 'server': own});
+    expect(servers.asked.where((a) => a.contains('/push')), isEmpty);
+  });
+
+  testWidgets('changing server takes the phone back from the old one', (
+    tester,
+  ) async {
+    phone
+      ..built = true
+      ..permitted = true;
+    final prefs = await open(tester, {...signedIn, 'server': own});
+    expect(prefs.getString('push_origin'), own);
+    web.post('MailLessAppSettings', 'open');
+    await wait(tester);
+    await press(tester, 'Change');
+    // The old server, not the new one, hears that the phone has gone.
+    expect(
+      servers.asked,
+      contains('POST $own/api/push/forget {token: this-phone}'),
+    );
+    expect(prefs.getString('push_token'), null);
+    expect(prefs.getString('push_origin'), null);
+    expect(phone.dropped, 1);
+  });
+
+  testWidgets('a build without MailLess Cloud goes to your own server', (
+    tester,
+  ) async {
+    await open(tester, const {}, null, false);
+    await press(tester, 'Skip');
+    expect(find.text('Connect your MailLess.'), findsOneWidget);
+    expect(find.text('MailLess Cloud'), findsNothing);
+    expect(find.text('I already have an account'), findsNothing);
+    await press(tester, 'Use self deployed');
+    expect(find.text('Self deployed'), findsOneWidget);
+    expect(find.text('Use MailLess Cloud'), findsNothing);
+    expect(servers.asked, isEmpty);
+  });
+
+  testWidgets('a build without MailLess Cloud signs in to your own', (
+    tester,
+  ) async {
+    final prefs = await open(
+      tester,
+      {'onboarded': true, 'server': own},
+      null,
+      false,
+    );
+    expect(find.text('Continue with Google'), findsNothing);
+    expect(find.text('Use MailLess Cloud'), findsNothing);
+    expect(prefs.getString('server'), own);
+  });
+
+  testWidgets('a build without MailLess Cloud does not sign in to one', (
+    tester,
+  ) async {
+    servers.own = 'accounts';
+    await open(tester, {'onboarded': true, 'server': own}, null, false);
+    expect(find.text('Continue with Google'), findsNothing);
+    expect(
+      find.textContaining('That is a MailLess Cloud address'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('an old install without a saved address starts over there', (
+    tester,
+  ) async {
+    // It was signed in to MailLess Cloud, which this build doesn't have.
+    await open(tester, signedIn, null, false);
+    expect(find.text('Every form lands in one inbox.'), findsOneWidget);
+    await press(tester, 'Skip');
+    expect(find.text('Connect your MailLess.'), findsOneWidget);
+    expect(web.loaded, isEmpty);
   });
 
   testWidgets('a tapped notification opens its message', (tester) async {

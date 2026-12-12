@@ -12,8 +12,15 @@ Future<void> answersAsMailLess(Uri origin) => Api(origin).info();
 
 /// The address of a self-hosted MailLess. Pops with its origin.
 class ServerScreen extends StatefulWidget {
-  const ServerScreen({super.key, this.check = answersAsMailLess});
+  const ServerScreen({
+    super.key,
+    this.check = answersAsMailLess,
+    this.cloud = true,
+  });
   final Future<void> Function(Uri origin) check;
+
+  /// Whether this build has a MailLess Cloud to offer instead.
+  final bool cloud;
 
   @override
   State<ServerScreen> createState() => _ServerScreenState();
@@ -80,7 +87,9 @@ class _ServerScreenState extends State<ServerScreen> with Sending {
       title: 'Self deployed',
       text: 'Enter the address of your own MailLess dashboard.',
       onBack: () => Navigator.pop(context),
-      footer: SwitchServer(toCloud: true, onTap: () => Navigator.pop(context)),
+      footer: widget.cloud
+          ? SwitchServer(toCloud: true, onTap: () => Navigator.pop(context))
+          : null,
       children: [
         Field(
           'Domain or URL',

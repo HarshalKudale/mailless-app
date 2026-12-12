@@ -1,5 +1,5 @@
 /// The handful of server routes the app calls itself: signing someone in, and
-/// the phone's notifications. Everything else is the website's business.
+/// the phone's notifications (the same on MailLess Cloud and on your own). Everything else is the website's business.
 library;
 
 import 'dart:async';
@@ -110,7 +110,7 @@ class ServerInfo {
   final bool email;
   final String? googleClientId, terms, privacy;
 
-  /// Accounts only: whether the service sends notifications.
+  /// Whether the server sends notifications: the Firebase secret is set on it.
   final bool push;
 }
 
@@ -150,8 +150,9 @@ class Api {
     if (mode == null || body?['version'] is! String) {
       throw ApiError('That address didn\'t answer like a MailLess instance.');
     }
+    // Your own instance says so at the top, MailLess Cloud with its other facts.
     final extra = body?['extension'];
-    if (extra is! Map) return ServerInfo(mode);
+    if (extra is! Map) return ServerInfo(mode, push: body?['push'] == true);
     String? text(String key) => extra[key] is String ? extra[key] : null;
     return ServerInfo(
       mode,
@@ -159,7 +160,7 @@ class Api {
       googleClientId: text('google_client_id'),
       terms: text('terms'),
       privacy: text('privacy'),
-      push: extra['push'] == true,
+      push: extra['push'] == true || body?['push'] == true,
     );
   }
 

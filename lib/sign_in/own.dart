@@ -17,14 +17,19 @@ class OwnSignIn extends StatefulWidget {
     required this.google,
     required this.onSignedIn,
     required this.footer,
+    this.cloud = true,
   });
+
+  /// Whether this build has a MailLess Cloud. Without one, an address that
+  /// turns out to be one is not signed in to, so there is no Google here.
+  final bool cloud;
 
   final Api api;
   final AskGoogle google;
   final Future<void> Function(List<String> cookies) onSignedIn;
 
-  /// The way back to MailLess Cloud.
-  final Widget footer;
+  /// The way back to MailLess Cloud. Null in a build that has none.
+  final Widget? footer;
 
   @override
   State<OwnSignIn> createState() => _OwnSignInState();
@@ -128,6 +133,15 @@ class _OwnSignInState extends State<OwnSignIn> with Sending {
                 onRetry: _ask,
                 footer: widget.footer,
               ),
+      Mode.accounts when !widget.cloud => NoAnswerScreen(
+        host: host,
+        message:
+            'That is a MailLess Cloud address. This app connects to your own '
+            'MailLess.',
+        busy: busy,
+        onRetry: _ask,
+        footer: widget.footer,
+      ),
       Mode.accounts => CloudSignIn(
         api: widget.api,
         google: widget.google,

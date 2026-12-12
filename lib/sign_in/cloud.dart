@@ -28,7 +28,7 @@ class CloudSignIn extends StatefulWidget {
   final Future<void> Function(List<String> cookies) onSignedIn;
 
   /// The way to another server.
-  final Widget footer;
+  final Widget? footer;
 
   /// Opens on making an account.
   final bool signUp;

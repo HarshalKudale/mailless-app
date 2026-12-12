@@ -66,6 +66,7 @@ class Shell extends StatefulWidget {
     super.key,
     required this.home,
     required this.cloud,
+    this.hasCloud = true,
     required this.onSignedOut,
     required this.onLeave,
     required this.onAppSettings,
@@ -74,6 +75,9 @@ class Shell extends StatefulWidget {
 
   final Uri home;
   final bool cloud;
+
+  /// Whether this build has a MailLess Cloud to go to.
+  final bool hasCloud;
   final VoidCallback onSignedOut;
 
   /// To the other kind of server, offered when this one can't be used.
@@ -346,7 +350,11 @@ class _ShellState extends State<Shell> {
                   TextButton(
                     onPressed: widget.onLeave,
                     child: Text(
-                      widget.cloud ? 'Use self deployed' : 'Use MailLess Cloud',
+                      widget.cloud
+                          ? 'Use self deployed'
+                          : widget.hasCloud
+                          ? 'Use MailLess Cloud'
+                          : 'Use another address',
                     ),
                   ),
               ],
