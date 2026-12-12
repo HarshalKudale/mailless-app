@@ -77,7 +77,7 @@ class MailLessApp extends StatefulWidget {
 class _MailLessAppState extends State<MailLessApp> {
   SharedPreferences get _prefs => widget.prefs;
   final _navigator = GlobalKey<NavigatorState>();
-  final _cloud = Uri.parse(cloudUrl);
+  final _cloud = cloudOrigin();
   late final _notifications = Notifications(_prefs, widget.push, _api(_cloud));
   late final AppLifecycleListener _life;
   final _subscriptions = <StreamSubscription<Object?>>[];
@@ -96,7 +96,7 @@ class _MailLessAppState extends State<MailLessApp> {
   bool _inSettings = false;
 
   bool get _in => _prefs.getBool(_signedIn) == true;
-  bool get _onCloud => _prefs.getString(_server) == null;
+  bool get _onCloud => savedServer(_prefs.getString(_server)) == null;
 
   @override
   void initState() {
@@ -245,7 +245,7 @@ class _MailLessAppState extends State<MailLessApp> {
     if (_prefs.getBool(_onboarded) != true) {
       return OnboardingScreen(onDone: _start);
     }
-    final server = _prefs.getString(_server);
+    final server = savedServer(_prefs.getString(_server));
     final origin = server == null ? _cloud : Uri.parse(server);
     void leave() => server == null ? _chooseOwn() : _use(null);
     if (_in) {
