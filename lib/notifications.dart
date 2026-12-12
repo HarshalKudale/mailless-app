@@ -61,6 +61,28 @@ class Notifications {
     if (muted != null) await prefs.setStringList(_muted, muted.toList());
   }
 
+  /// Makes the app use the Firebase project the server in use sends with, or
+  /// the one it was built with if the server names none. Firebase takes its
+  /// project once, when the app starts, so a change restarts the app: true if
+  /// that is happening. Nothing changes if the server can't be asked.
+  Future<bool> reconcile() async {
+    final server = this.server;
+    if (server == null) return false;
+    try {
+      final info = await server.info();
+      final wanted = info.push ? info.firebase : null;
+      if (wanted == await push.chosen()) return false;
+      // A token belongs to one project: the old one is dropped while it is
+      // still the one in use.
+      await forget();
+      await push.choose(wanted);
+      await push.restart();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Whether the server in use sends anything at all.
   Future<bool> serverSends() async => (await server?.info())?.push ?? false;
 

@@ -134,7 +134,7 @@ class _MailLessAppState extends State<MailLessApp> {
       widget.push.tokens.listen((_) => _sync()),
     ]);
     _life = AppLifecycleListener(onResume: _sync);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _settle());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open());
   }
 
   @override
@@ -155,6 +155,10 @@ class _MailLessAppState extends State<MailLessApp> {
   Future<void> _sync() async {
     await (_in ? _notifications.sync() : _notifications.forget());
   }
+
+  /// Makes the app use the Firebase project of the server in use, which can
+  /// mean starting over. True if it is.
+  Future<bool> _project() => _notifications.reconcile();
 
   /// After opening or signing in: the question about notifications, if it hasn't
   /// been put, then telling the service.
@@ -182,6 +186,17 @@ class _MailLessAppState extends State<MailLessApp> {
     );
   }
 
+  /// At the start the server in use is asked about its Firebase project, if
+  /// that could have changed: it is one of your own, or the app was told one.
+  /// MailLess Cloud, which the app is built for, has no need of it.
+  Future<void> _open() async {
+    if (_prefs.getString(_server) != null ||
+        await widget.push.chosen() != null) {
+      if (await _project()) return;
+    }
+    if (mounted) await _settle();
+  }
+
   Future<void> _use(String? server) async {
     _navigator.currentState?.popUntil((route) => route.isFirst);
     await _prefs.setBool(_signedIn, false);
@@ -190,7 +205,12 @@ class _MailLessAppState extends State<MailLessApp> {
         : await _prefs.setString(_server, server);
     _goTo.value = null;
     setState(() => _signUp = false);
-    unawaited(_sync());
+    unawaited(_changed());
+  }
+
+  /// Another server: its Firebase project, then who hears from this phone.
+  Future<void> _changed() async {
+    if (!await _project()) await _sync();
   }
 
   Future<void> _enter(Uri origin, List<String> cookies) async {

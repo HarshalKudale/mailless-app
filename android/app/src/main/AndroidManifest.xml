@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Cleartext is for an instance on your own network. Android can't limit it to private address ranges, so the app
          does: it opens http:// only for localhost, .local names and private IPv4 addresses (lib/addresses.dart), checks
          a saved address again at start, follows no redirects with a password, and keeps the web view on that one origin. -->
@@ -7,7 +8,7 @@
     <application
         android:label="MailLess"
         android:allowBackup="false"
-        android:name="${applicationName}"
+        android:name=".MailLessApplication"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">
         <activity
@@ -42,6 +43,12 @@
             <!-- app_links reads links; Flutter must not also treat them as screens. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
+        <!-- Firebase starts in MailLessApplication, with the project a server asked for if it did, so the provider that
+             would start it first with the built-in one is left out. -->
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <!-- No Firebase token is made until the app asks for one, which is only on MailLess Cloud with

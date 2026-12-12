@@ -45,19 +45,33 @@ you choose new messages, relay failures, which inboxes, and whether a notificati
 text passes through Google). They stop when you sign out, and after 30 days without opening the app. While the app is
 on screen, Android shows none.
 
-A build has notifications only if `android/app/google-services.json` is there: download it from your Firebase project's
-Android app (`com.hkware.mailless`). It is not kept in git; the release workflow writes it from the
-`GOOGLE_SERVICES_JSON` secret, and without that secret warns and builds without notifications.
+The app starts Firebase with one of two projects:
 
-The server needs the other half: the `FCM_SERVICE_ACCOUNT` secret, a service account key **of the same Firebase project**.
-A token only works with the project that made it. So:
+- **The one it was built with**: `android/app/google-services.json`, from your Firebase project's Android app
+  (`com.hkware.mailless`). It is not kept in git; the release workflow writes it from the `GOOGLE_SERVICES_JSON` secret, and
+  without that secret warns and builds without it.
+- **The one the server names**: a server that sends notifications can also say which Firebase project to use, as its
+  `push_config` (the four values `apiKey`, `appId`, `messagingSenderId`, `projectId` of that project's Android app, which
+  are not secret). Connecting to such a server, the app keeps them, **restarts**, and from then on uses them in place of the
+  built-in project. Connecting to a server that names none, MailLess Cloud for one, puts the built-in one back, again with a
+  restart. This is what lets the published app be used with your own Firebase project, with no build of your own.
+  Self-hosting is set up in [MailLess's README](https://github.com/HarshalKudale/MailLess#notifications-on-your-phone-optional).
+  A build with no `google-services.json` at all can get its project this way too.
 
-- **You, building the official app**: put the same key on MailLess Cloud's Worker and on your own self-hosted Worker, and
-  that one build is sent notifications by both. Switching server in App settings moves the phone from one to the other.
-- **Someone building the app from source for their own deployment**: make your own Firebase project, build with its
-  `google-services.json`, and give your own Worker its key. The app is not linked to anyone else's project.
-- Without the file the app builds and runs with no notifications; without the secret the server sends none, and App
-  settings says which half is missing.
+The server needs the other half either way: the `FCM_SERVICE_ACCOUNT` secret, a service account key **of the same Firebase
+project**, since a token only works with the project that made it. So:
+
+- **You, building the official app**: the built-in project is yours. Put its key on MailLess Cloud's Worker and on your own
+  self-hosted Worker, and that one build is sent notifications by both. (Name the project on a Worker, and the app uses that
+  instead, which is what you want for testing another one.)
+- **Someone using the published app with their own deployment**: make a Firebase project, add an Android app
+  `com.hkware.mailless` to it, and give your Worker the service account key and `FCM_CLIENT_CONFIG`. Nothing is built.
+- **Someone building the app from source**: either of those, or bake your own `google-services.json` in.
+- Without the file or a server that names a project the app has no notifications; without the secret the server sends none,
+  and App settings says which half is missing.
+
+The project a server names is only ever used for notifications: it can show a notification that opens a message on the
+server you are signed in to, which that server could do anyway.
 
 ## Not in the app
 
@@ -138,7 +152,7 @@ Signing in calls these routes, and hands the `Set-Cookie` headers they answer wi
 
 For notifications, with the web view's own cookie, the app also calls the server's `/api/admin/inboxes` and
 `PUT /api/admin/push`, and `/api/push/forget` once signed out; `/api/admin/session` says whether the server can send them
-(`push`, at the top for your own instance, in `extension` for MailLess Cloud). A tapped notification opens
+(`push`, and the project to use as `push_config`: at the top for your own instance, in `extension` for MailLess Cloud). A tapped notification opens
 `/mail/inbox/{id}?m={message}`.
 
 The website knows the app by the JavaScript channel named `MailLessApp`, and shows its gear when there is one named

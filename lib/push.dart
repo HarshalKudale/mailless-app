@@ -7,7 +7,10 @@ library;
 // ignore_for_file: deprecated_member_use
 
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+
+import 'firebase_config.dart';
 
 /// The message a tapped notification was about.
 typedef Tapped = ({String inbox, String message});
@@ -32,10 +35,35 @@ abstract class Push {
 
   /// Notifications tapped, including the one that opened the app.
   Stream<Tapped> get tapped;
+
+  /// The Firebase project a server asked for, kept for the next start; null if
+  /// the app uses the one it was built with.
+  Future<FirebaseConfig?> chosen();
+
+  /// Keeps it, or with null forgets it. It is used from the next start on.
+  Future<void> choose(FirebaseConfig? config);
+
+  /// Starts the app over. Firebase takes its project once, when the app starts.
+  Future<void> restart();
 }
 
 class FirebasePush implements Push {
+  /// The Android side starts Firebase when the app starts, with the project
+  /// kept by [choose] if there is one (MailLessApplication.kt).
+  static const _app = MethodChannel('mailless/app');
+
   Future<bool>? _ready;
+
+  @override
+  Future<FirebaseConfig?> chosen() async =>
+      FirebaseConfig.parse(await _app.invokeMethod<String>('firebase'));
+
+  @override
+  Future<void> choose(FirebaseConfig? config) =>
+      _app.invokeMethod('useFirebase', config?.toJson());
+
+  @override
+  Future<void> restart() => _app.invokeMethod('restart');
 
   @override
   Future<bool> available() => _ready ??= () async {

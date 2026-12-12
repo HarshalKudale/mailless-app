@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mailless/api.dart';
 import 'package:mailless/device.dart';
+import 'package:mailless/firebase_config.dart';
 import 'package:mailless/main.dart';
 import 'package:mailless/push.dart';
 import 'package:mailless/server.dart';
@@ -19,6 +21,8 @@ final cloud = Uri.parse('https://mailless.harshalkudale.com');
 const _session =
     'cmfr_session=s; Max-Age=604800; Path=/; HttpOnly; Secure; SameSite=Strict';
 
+Object _json(FirebaseConfig c) => jsonDecode(c.toJson());
+
 /// MailLess Cloud at one address, an instance of your own at any other.
 class _Servers {
   /// Each request, as "METHOD url body".
@@ -29,7 +33,13 @@ class _Servers {
 
   /// Whether your own instance has the Firebase secret.
   var ownPush = true;
+
+  /// The Firebase project each says to use, if any.
+  FirebaseConfig? ownFirebase, cloudFirebase;
   Reply? refuse;
+
+  /// Nothing answers.
+  var down = false;
 
   /// The cookie each request carried, in the order of [asked].
   final cookies = <String?>[];
@@ -42,6 +52,7 @@ class _Servers {
   }) async {
     cookies.add(cookie);
     asked.add('$method $url ${body ?? ''}'.trim());
+    if (down) return const Reply(503);
     if (url.path == '/api/admin/session') {
       final cloud = url.host == 'mailless.harshalkudale.com';
       return Reply(
@@ -50,11 +61,14 @@ class _Servers {
           'mode': cloud ? 'accounts' : own,
           'version': '1.0.0',
           if (!cloud && ownPush) 'push': true,
+          if (!cloud && ownPush && ownFirebase != null)
+            'push_config': _json(ownFirebase!),
           if (cloud)
             'extension': {
               'email': true,
               'google_client_id': google ? 'web-client' : null,
               'push': push,
+              if (cloudFirebase != null) 'push_config': _json(cloudFirebase!),
             },
         },
       );
@@ -81,6 +95,10 @@ class _Phone implements Push {
   var permitted = false;
   var asks = 0;
   var dropped = 0;
+  var restarts = 0;
+
+  /// The project the app was told to start with; null is the built-in one.
+  FirebaseConfig? project;
   final taps = StreamController<Tapped>.broadcast();
 
   @override
@@ -101,6 +119,12 @@ class _Phone implements Push {
   Future<void> drop() async => dropped++;
   @override
   Stream<Tapped> get tapped => taps.stream;
+  @override
+  Future<FirebaseConfig?> chosen() async => project;
+  @override
+  Future<void> choose(FirebaseConfig? config) async => project = config;
+  @override
+  Future<void> restart() async => restarts++;
 }
 
 void main() {
@@ -616,6 +640,90 @@ void main() {
     expect(prefs.getString('push_token'), null);
     expect(prefs.getString('push_origin'), null);
     expect(phone.dropped, 1);
+  });
+
+  const mine = FirebaseConfig(
+    apiKey: 'AIzaMine',
+    appId: '1:42:android:abc',
+    messagingSenderId: '42',
+    projectId: 'mine',
+  );
+
+  testWidgets('a server that names its Firebase project restarts the app', (
+    tester,
+  ) async {
+    phone
+      ..built = true
+      ..permitted = true;
+    servers.ownFirebase = mine;
+    final prefs = await open(tester, {...signedIn, 'server': own});
+    // It is kept for the next start, which is now, and nothing is registered
+    // with the project the app is leaving.
+    expect(phone.project, mine);
+    expect(phone.restarts, 1);
+    expect(servers.asked.where((a) => a.contains('/push')), isEmpty);
+    expect(prefs.getString('push_token'), null);
+  });
+
+  testWidgets('a project that is already in use restarts nothing', (
+    tester,
+  ) async {
+    phone
+      ..built = true
+      ..permitted = true
+      ..project = mine;
+    servers.ownFirebase = mine;
+    await open(tester, {...signedIn, 'server': own});
+    expect(phone.restarts, 0);
+    expect(servers.asked, contains(ownRegistered));
+  });
+
+  testWidgets('a server that names none goes back to the built-in project', (
+    tester,
+  ) async {
+    phone
+      ..built = true
+      ..permitted = true
+      ..project = mine;
+    await open(tester, {...signedIn, 'server': own});
+    expect(phone.project, null);
+    expect(phone.restarts, 1);
+  });
+
+  testWidgets('moving from MailLess Cloud to your own takes its project', (
+    tester,
+  ) async {
+    phone
+      ..built = true
+      ..permitted = true;
+    servers.ownFirebase = mine;
+    // The cloud has the phone's token, and now it is your own server in use.
+    final prefs = await open(tester, {
+      'onboarded': true,
+      'server': own,
+      'push_token': 'this-phone',
+      'push_origin': cloud.origin,
+    });
+    expect(prefs.getString('server'), own);
+    // The token the cloud was given is taken back before the app starts over.
+    expect(
+      servers.asked,
+      contains('POST ${cloud.origin}/api/push/forget {token: this-phone}'),
+    );
+    expect(phone.dropped, 1);
+    expect(phone.project, mine);
+    expect(phone.restarts, 1);
+  });
+
+  testWidgets('a server that is out of reach changes nothing', (tester) async {
+    phone
+      ..built = true
+      ..permitted = true
+      ..project = mine;
+    servers.down = true;
+    await open(tester, {...signedIn, 'server': own});
+    expect(phone.project, mine);
+    expect(phone.restarts, 0);
   });
 
   testWidgets('a build without MailLess Cloud goes to your own server', (
