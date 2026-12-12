@@ -1,12 +1,15 @@
 import 'dart:io';
 
-/// MailLess Cloud's address. Override with `--dart-define=CLOUD_URL=...` to try
-/// a local or staging deployment. It has to be https, or http on a local
+/// MailLess Cloud's address, set when the app is built:
+/// `--dart-define=CLOUD_URL=https://...` (the release workflow takes it from the
+/// `CLOUD_URL` repository variable). It has to be https, or http on a local
 /// network.
-const cloudUrl = String.fromEnvironment(
-  'CLOUD_URL',
-  defaultValue: 'https://mailless.harshalkudale.com',
-);
+///
+/// Without it, which is how anyone who builds the app from source gets it, there
+/// is no MailLess Cloud in the app at all: no choice of where mail lives, no
+/// sign-in with Google or an email, and it opens on the address of your own
+/// instance.
+const cloudUrl = String.fromEnvironment('CLOUD_URL');
 
 bool _isLocalHost(String host) {
   if (host == 'localhost' || host.endsWith('.local') || host == '::1') {
@@ -60,4 +63,6 @@ String? savedServer(String? stored) {
 
 /// MailLess Cloud's address, held to the same rule: a build pointed at plain
 /// http on the internet stops at start rather than sending passwords over it.
-Uri cloudOrigin([String url = cloudUrl]) => Uri.parse(normalizeServerUrl(url));
+/// Null when this build has no MailLess Cloud.
+Uri? cloudOrigin([String url = cloudUrl]) =>
+    url.trim().isEmpty ? null : Uri.parse(normalizeServerUrl(url));

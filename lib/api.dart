@@ -1,10 +1,12 @@
 /// The handful of server routes the app calls itself: signing someone in, and
-/// the phone's notifications. Everything else is the website's business.
+/// the phone's notifications (the same on MailLess Cloud and on your own). Everything else is the website's business.
 library;
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
+import 'firebase_config.dart';
 
 /// What a server answered.
 class Reply {
@@ -102,6 +104,7 @@ class ServerInfo {
     this.terms,
     this.privacy,
     this.push = false,
+    this.firebase,
   });
   final Mode mode;
 
@@ -110,8 +113,12 @@ class ServerInfo {
   final bool email;
   final String? googleClientId, terms, privacy;
 
-  /// Accounts only: whether the service sends notifications.
+  /// Whether the server sends notifications: the Firebase secret is set on it.
   final bool push;
+
+  /// The Firebase project the server sends with, if it names one: the app
+  /// starts with that instead of the one it was built with.
+  final FirebaseConfig? firebase;
 }
 
 class Api {
@@ -150,8 +157,13 @@ class Api {
     if (mode == null || body?['version'] is! String) {
       throw ApiError('That address didn\'t answer like a MailLess instance.');
     }
+    // Your own instance says so at the top, MailLess Cloud with its other facts.
     final extra = body?['extension'];
-    if (extra is! Map) return ServerInfo(mode);
+    final sends = body?['push'] == true;
+    final project = FirebaseConfig.from(body?['push_config']);
+    if (extra is! Map) {
+      return ServerInfo(mode, push: sends, firebase: sends ? project : null);
+    }
     String? text(String key) => extra[key] is String ? extra[key] : null;
     return ServerInfo(
       mode,
@@ -159,7 +171,10 @@ class Api {
       googleClientId: text('google_client_id'),
       terms: text('terms'),
       privacy: text('privacy'),
-      push: extra['push'] == true,
+      push: extra['push'] == true || sends,
+      firebase: extra['push'] == true || sends
+          ? FirebaseConfig.from(extra['push_config']) ?? project
+          : null,
     );
   }
 

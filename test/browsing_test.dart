@@ -37,14 +37,16 @@ void main() {
 
   test('the cloud address must be https unless it is local', () {
     expect(
-      cloudOrigin('https://usemailless.com').toString(),
+      cloudOrigin('https://usemailless.com')!.toString(),
       'https://usemailless.com',
     );
     expect(
-      cloudOrigin('http://localhost:8787').toString(),
+      cloudOrigin('http://localhost:8787')!.toString(),
       'http://localhost:8787',
     );
     expect(() => cloudOrigin('http://usemailless.com'), throwsFormatException);
+    // A build without one has none.
+    expect(cloudOrigin(''), isNull);
   });
 
   Where go(Browsing b, String url) => b.decide(Uri.parse(url));

@@ -1,5 +1,6 @@
-/// What this phone wants to hear about, and telling MailLess Cloud so. Your own
-/// server sends nothing yet.
+/// What this phone wants to hear about, and telling the server in use so: MailLess
+/// Cloud, or your own, whichever you are signed in to. A server with the
+/// Firebase secret set sends them; one without sends nothing.
 library;
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +10,10 @@ import 'device.dart';
 import 'push.dart';
 
 const _token = 'push_token';
+
+/// The server the token was given to, so that it is taken back from there, even
+/// once the app is signed in to another.
+const _origin = 'push_origin';
 const _asked = 'notify_asked';
 const _messages = 'notify_messages';
 const _failures = 'notify_failures';
@@ -16,12 +21,26 @@ const _previews = 'notify_previews';
 const _muted = 'notify_muted';
 
 class Notifications {
-  Notifications(this.prefs, this.push, this.cloud);
+  Notifications(
+    this.prefs,
+    this.push, {
+    required this.current,
+    required this.api,
+  });
   final SharedPreferences prefs;
   final Push push;
 
-  /// MailLess Cloud, which is where phones are registered.
-  final Api cloud;
+  /// The address of the server in use, if there is one yet.
+  final Uri? Function() current;
+
+  /// Talks to a server.
+  final Api Function(Uri origin) api;
+
+  /// The server in use.
+  Api? get server {
+    final origin = current();
+    return origin == null ? null : api(origin);
+  }
 
   bool get newMessages => prefs.getBool(_messages) ?? true;
   bool get relayFailures => prefs.getBool(_failures) ?? true;
@@ -42,9 +61,34 @@ class Notifications {
     if (muted != null) await prefs.setStringList(_muted, muted.toList());
   }
 
-  /// Whether this build and the service can send anything at all.
+  /// Makes the app use the Firebase project the server in use sends with, or
+  /// the one it was built with if the server names none. Firebase takes its
+  /// project once, when the app starts, so a change restarts the app: true if
+  /// that is happening. Nothing changes if the server can't be asked.
+  Future<bool> reconcile() async {
+    final server = this.server;
+    if (server == null) return false;
+    try {
+      final info = await server.info();
+      final wanted = info.push ? info.firebase : null;
+      if (wanted == await push.chosen()) return false;
+      // A token belongs to one project: the old one is dropped while it is
+      // still the one in use.
+      await forget();
+      await push.choose(wanted);
+      await push.restart();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Whether the server in use sends anything at all.
+  Future<bool> serverSends() async => (await server?.info())?.push ?? false;
+
+  /// Whether this build and the server can send anything at all.
   Future<bool> possible() async =>
-      await push.available() && (await cloud.info()).push;
+      await push.available() && await serverSends();
 
   /// Whether to put the question to someone who has just signed in: once.
   Future<bool> worthAsking() async {
@@ -75,13 +119,19 @@ class Notifications {
     return done;
   }
 
-  /// Tells the service where to send, and what. Also how it knows the app is
+  /// Tells the server where to send, and what. Also how it knows the app is
   /// still in use. False if it couldn't be told.
   Future<bool> sync() => _next(() async {
-    if (!await possible() || !await push.allowed()) return;
+    final server = this.server;
+    if (server == null || !await possible() || !await push.allowed()) return;
     final token = await push.token();
     if (token == null) return;
-    await cloud.registerDevice(await readCookies(cloud.origin), {
+    // Told to another server before: it hears no more.
+    final before = prefs.getString(_origin);
+    if (before != null && before != server.origin.origin) {
+      await _tell(before, token);
+    }
+    await server.registerDevice(await readCookies(server.origin), {
       'token': token,
       'new_messages': newMessages,
       'relay_failures': relayFailures,
@@ -89,9 +139,19 @@ class Notifications {
       'muted': muted.toList(),
     });
     await prefs.setString(_token, token);
+    await prefs.setString(_origin, server.origin.origin);
   });
 
-  /// Stops notifications, on signing out. Does nothing if there were none.
+  /// Takes the token back from the server it was given to. Nothing is thrown:
+  /// a server that is gone has no more to say, and the token is dropped anyway.
+  Future<void> _tell(String origin, String token) async {
+    try {
+      await api(Uri.parse(origin)).forgetDevice(token);
+    } catch (_) {}
+  }
+
+  /// Stops notifications, on signing out or changing server. Does nothing if
+  /// there were none.
   Future<bool> forget() => _next(() async {
     final token = prefs.getString(_token);
     if (token == null) return;
@@ -101,11 +161,17 @@ class Notifications {
       await push.drop();
       dropped = true;
     } catch (_) {}
-    try {
-      await cloud.forgetDevice(token);
-    } catch (_) {
-      if (!dropped) rethrow;
+    final origin = prefs.getString(_origin);
+    if (origin != null) {
+      try {
+        await api(Uri.parse(origin)).forgetDevice(token);
+      } catch (_) {
+        if (!dropped) rethrow;
+      }
+    } else if (!dropped) {
+      throw StateError('nothing was done');
     }
     await prefs.remove(_token);
+    await prefs.remove(_origin);
   });
 }

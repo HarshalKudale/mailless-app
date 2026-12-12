@@ -8,8 +8,12 @@ enum Start { signUp, signIn, ownServer }
 
 /// First launch: what it is, then where your mail is to live.
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key, required this.onDone});
+  const OnboardingScreen({super.key, required this.onDone, this.cloud = true});
   final void Function(Start) onDone;
+
+  /// Whether this build has a MailLess Cloud. Without one, the last page is the
+  /// way to your own.
+  final bool cloud;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -65,7 +69,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   title: 'Sent on to where you actually look.',
                   text: 'Every message, or only the ones your rules pick.',
                 ),
-                _Where(widget.onDone),
+                _Where(widget.onDone, cloud: widget.cloud),
               ],
             ),
           ),
@@ -77,10 +81,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 _Pips(_page),
                 const SizedBox(height: 18),
                 _page == 2
-                    ? OutlinedButton(
-                        onPressed: () => widget.onDone(Start.signIn),
-                        child: const Text('I already have an account'),
-                      )
+                    ? widget.cloud
+                          ? OutlinedButton(
+                              onPressed: () => widget.onDone(Start.signIn),
+                              child: const Text('I already have an account'),
+                            )
+                          : const SizedBox(height: 40)
                     : FilledButton(
                         onPressed: () => _go(_page + 1),
                         child: const Text('Next'),
@@ -347,29 +353,38 @@ class _Branches extends CustomPainter {
 }
 
 class _Where extends StatelessWidget {
-  const _Where(this.onDone);
+  const _Where(this.onDone, {required this.cloud});
   final void Function(Start) onDone;
+  final bool cloud;
 
   @override
   Widget build(BuildContext context) => Fill(
     children: [
       const Spacer(),
-      Text('Where does your mail live?', style: headline(context)),
+      Text(
+        cloud ? 'Where does your mail live?' : 'Connect your MailLess.',
+        style: headline(context),
+      ),
       const SizedBox(height: 10),
       Text(
-        'Hosted for you, or on your own Cloudflare. You can switch later.',
+        cloud
+            ? 'Hosted for you, or on your own Cloudflare. You can switch later.'
+            : 'This app opens the MailLess you run on your own Cloudflare.',
         style: TextStyle(fontSize: 17, color: context.paint.muted),
       ),
       const SizedBox(height: 26),
+      if (cloud) ...[
+        Choice(
+          first: true,
+          icon: Icons.cloud_outlined,
+          title: 'MailLess Cloud',
+          text: 'We run it. Free to start, with Google or email.',
+          onTap: () => onDone(Start.signUp),
+        ),
+        const SizedBox(height: 12),
+      ],
       Choice(
-        first: true,
-        icon: Icons.cloud_outlined,
-        title: 'MailLess Cloud',
-        text: 'We run it. Free to start, with Google or email.',
-        onTap: () => onDone(Start.signUp),
-      ),
-      const SizedBox(height: 12),
-      Choice(
+        first: !cloud,
         icon: Icons.dns_outlined,
         title: 'Use self deployed',
         text: 'Your own MailLess, on your own account.',

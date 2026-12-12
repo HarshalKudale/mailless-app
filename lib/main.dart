@@ -41,6 +41,7 @@ Future<void> main() async {
       prefs: await SharedPreferences.getInstance(),
       links: AppLinks().uriLinkStream,
       push: FirebasePush(),
+      cloud: cloudOrigin(),
     ),
   );
 }
@@ -53,6 +54,7 @@ class MailLessApp extends StatefulWidget {
     required this.prefs,
     required this.links,
     required this.push,
+    required this.cloud,
     this.send = sendOverHttp,
     this.google = askGoogle,
     this.splash = const Duration(milliseconds: 1100),
@@ -63,6 +65,9 @@ class MailLessApp extends StatefulWidget {
   /// Links that open the app.
   final Stream<Uri> links;
   final Push push;
+
+  /// MailLess Cloud's address, or null in a build that has none (addresses.dart).
+  final Uri? cloud;
   final Send send;
   final AskGoogle google;
 
@@ -77,8 +82,13 @@ class MailLessApp extends StatefulWidget {
 class _MailLessAppState extends State<MailLessApp> {
   SharedPreferences get _prefs => widget.prefs;
   final _navigator = GlobalKey<NavigatorState>();
-  final _cloud = cloudOrigin();
-  late final _notifications = Notifications(_prefs, widget.push, _api(_cloud));
+  Uri? get _cloud => widget.cloud;
+  late final _notifications = Notifications(
+    _prefs,
+    widget.push,
+    current: _origin,
+    api: _api,
+  );
   late final AppLifecycleListener _life;
   final _subscriptions = <StreamSubscription<Object?>>[];
 
@@ -96,7 +106,15 @@ class _MailLessAppState extends State<MailLessApp> {
   bool _inSettings = false;
 
   bool get _in => _prefs.getBool(_signedIn) == true;
-  bool get _onCloud => savedServer(_prefs.getString(_server)) == null;
+  bool get _onCloud =>
+      _cloud != null && savedServer(_prefs.getString(_server)) == null;
+
+  /// The server in use: your own if one is saved, else MailLess Cloud. Null in a
+  /// build without one, until an address is chosen.
+  Uri? _origin() {
+    final server = savedServer(_prefs.getString(_server));
+    return server == null ? _cloud : Uri.parse(server);
+  }
 
   @override
   void initState() {
@@ -106,7 +124,8 @@ class _MailLessAppState extends State<MailLessApp> {
     }
     _subscriptions.addAll([
       widget.links.listen((link) {
-        final token = passwordToken(link, _cloud);
+        final cloud = _cloud;
+        final token = cloud == null ? null : passwordToken(link, cloud);
         if (token == null || token == _prefs.getString(_usedLink)) return;
         _navigator.currentState?.popUntil((route) => route.isFirst);
         setState(() => _token = token);
@@ -115,7 +134,7 @@ class _MailLessAppState extends State<MailLessApp> {
       widget.push.tokens.listen((_) => _sync()),
     ]);
     _life = AppLifecycleListener(onResume: _sync);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _settle());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open());
   }
 
   @override
@@ -131,17 +150,21 @@ class _MailLessAppState extends State<MailLessApp> {
 
   Api _api(Uri origin) => Api(origin, send: widget.send);
 
-  /// Notifications are for whoever is signed in to MailLess Cloud, and nobody
-  /// else.
+  /// Notifications are for whoever is signed in, to the server they are signed
+  /// in to, and nobody else.
   Future<void> _sync() async {
-    await (_in && _onCloud ? _notifications.sync() : _notifications.forget());
+    await (_in ? _notifications.sync() : _notifications.forget());
   }
+
+  /// Makes the app use the Firebase project of the server in use, which can
+  /// mean starting over. True if it is.
+  Future<bool> _project() => _notifications.reconcile();
 
   /// After opening or signing in: the question about notifications, if it hasn't
   /// been put, then telling the service.
   Future<void> _settle() async {
-    if (_in && _onCloud && await _notifications.worthAsking()) {
-      if (!mounted || !_in || !_onCloud) return;
+    if (_in && await _notifications.worthAsking()) {
+      if (!mounted || !_in) return;
       await _notifications.asked();
       final yes = await _navigator.currentState?.push<bool>(
         MaterialPageRoute(builder: (_) => const AskNotifications()),
@@ -154,12 +177,24 @@ class _MailLessAppState extends State<MailLessApp> {
   static final _id = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
 
   void _tapped(Tapped about) {
-    if (!_in || !_onCloud) return;
+    final origin = _origin();
+    if (!_in || origin == null) return;
     if (!_id.hasMatch(about.inbox) || !_id.hasMatch(about.message)) return;
     _navigator.currentState?.popUntil((route) => route.isFirst);
-    _goTo.value = _cloud.resolve(
+    _goTo.value = origin.resolve(
       '/mail/inbox/${about.inbox}?m=${about.message}',
     );
+  }
+
+  /// At the start the server in use is asked about its Firebase project, if
+  /// that could have changed: it is one of your own, or the app was told one.
+  /// MailLess Cloud, which the app is built for, has no need of it.
+  Future<void> _open() async {
+    if (_prefs.getString(_server) != null ||
+        await widget.push.chosen() != null) {
+      if (await _project()) return;
+    }
+    if (mounted) await _settle();
   }
 
   Future<void> _use(String? server) async {
@@ -170,7 +205,12 @@ class _MailLessAppState extends State<MailLessApp> {
         : await _prefs.setString(_server, server);
     _goTo.value = null;
     setState(() => _signUp = false);
-    unawaited(_sync());
+    unawaited(_changed());
+  }
+
+  /// Another server: its Firebase project, then who hears from this phone.
+  Future<void> _changed() async {
+    if (!await _project()) await _sync();
   }
 
   Future<void> _enter(Uri origin, List<String> cookies) async {
@@ -194,10 +234,10 @@ class _MailLessAppState extends State<MailLessApp> {
   /// True once an address of one's own has been taken.
   Future<bool> _chooseOwn() async {
     final server = await _navigator.currentState?.push<String>(
-      MaterialPageRoute(builder: (_) => const ServerScreen()),
+      MaterialPageRoute(builder: (_) => ServerScreen(cloud: _cloud != null)),
     );
     // MailLess Cloud's own address is not a self-deployed one.
-    if (server == null || server == _cloud.origin) return false;
+    if (server == null || server == _cloud?.origin) return false;
     await _use(server);
     return true;
   }
@@ -218,7 +258,8 @@ class _MailLessAppState extends State<MailLessApp> {
           home: origin,
           cloud: _onCloud,
           notifications: _notifications,
-          onChangeServer: () => _onCloud ? _chooseOwn() : _use(null),
+          onChangeServer: () =>
+              _onCloud || _cloud == null ? _chooseOwn() : _use(null),
         ),
       ),
     );
@@ -227,40 +268,46 @@ class _MailLessAppState extends State<MailLessApp> {
 
   Widget _home() {
     final token = _token;
-    if (token != null) {
+    final cloud = _cloud;
+    if (token != null && cloud != null) {
       return SetPasswordScreen(
         key: ValueKey(token),
-        api: _api(_cloud),
+        api: _api(cloud),
         token: token,
         onSignedIn: (cookies) async {
           await _prefs.setString(_usedLink, token);
           await _prefs.remove(_server);
           _token = null;
-          await _enter(_cloud, cookies);
+          await _enter(cloud, cookies);
         },
         onCancel: () => setState(() => _token = null),
       );
     }
     if (_splash != null) return const SplashScreen();
-    if (_prefs.getBool(_onboarded) != true) {
-      return OnboardingScreen(onDone: _start);
-    }
     final server = savedServer(_prefs.getString(_server));
-    final origin = server == null ? _cloud : Uri.parse(server);
-    void leave() => server == null ? _chooseOwn() : _use(null);
+    final origin = _origin();
+    // Without a MailLess Cloud there is nowhere to be until an address is chosen.
+    if (_prefs.getBool(_onboarded) != true || origin == null) {
+      return OnboardingScreen(onDone: _start, cloud: cloud != null);
+    }
+    void leave() => server == null || cloud == null ? _chooseOwn() : _use(null);
     if (_in) {
       // A new server is a new web view, with none of the last one's history.
       return Shell(
         key: ValueKey(origin),
         home: origin,
         cloud: server == null,
+        hasCloud: cloud != null,
         onSignedOut: _signedOut,
         onLeave: leave,
         onAppSettings: () => _settings(origin),
         goTo: _goTo,
       );
     }
-    final footer = SwitchServer(toCloud: server != null, onTap: leave);
+    // The way to the other kind of server, if this build has two.
+    final footer = cloud == null
+        ? null
+        : SwitchServer(toCloud: server != null, onTap: leave);
     return server == null
         ? CloudSignIn(
             key: ValueKey(origin),
@@ -273,6 +320,7 @@ class _MailLessAppState extends State<MailLessApp> {
         : OwnSignIn(
             key: ValueKey(origin),
             api: _api(origin),
+            cloud: cloud != null,
             google: widget.google,
             onSignedIn: (cookies) => _enter(origin, cookies),
             footer: footer,

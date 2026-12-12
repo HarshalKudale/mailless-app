@@ -32,6 +32,18 @@ class MainActivity : FlutterActivity() {
         MethodChannel(messenger, "mailless/app").setMethodCallHandler { call, result ->
             when (call.method) {
                 "version" -> result.success(packageManager.getPackageInfo(packageName, 0).versionName)
+                "firebase" -> result.success(MailLessApplication.firebaseJson(this))
+                "useFirebase" -> {
+                    MailLessApplication.useFirebase(this, call.arguments as String?)
+                    result.success(null)
+                }
+                "restart" -> {
+                    // A new start of the app in its own task, then the end of this process, which is what makes Firebase
+                    // start over. The result is never sent: there is nobody left to read it.
+                    val launch = packageManager.getLaunchIntentForPackage(packageName)!!
+                    startActivity(Intent.makeRestartActivityTask(launch.component))
+                    Runtime.getRuntime().exit(0)
+                }
                 "notificationSettings" -> {
                     startActivity(
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

@@ -56,11 +56,17 @@ jobs:
           else echo "::warning::No GOOGLE_SERVICES_JSON secret, so this build has no notifications"; fi
 
       - name: Build
+        env:
+          CLOUD_URL: ${{ vars.CLOUD_URL }}
         run: |
+          # MailLess Cloud is in the app only if the repository variable CLOUD_URL says where it is.
+          # A fork without it builds an app for your own MailLess, with no cloud and no Google sign-in.
+          if [[ -z "$CLOUD_URL" ]]; then echo "::warning::No CLOUD_URL variable, so this build has no MailLess Cloud"; fi
           # Android only installs an update with a higher build number. All the APKs
           # share one, so a phone can move between the universal and per-CPU files.
           flags=(--release --build-name "${VERSION#v}" --build-number "$GITHUB_RUN_NUMBER"
-                 --android-project-arg force-version-code-ignoring-abi=true)
+                 --android-project-arg force-version-code-ignoring-abi=true
+                 "--dart-define=CLOUD_URL=$CLOUD_URL")
           flutter build apk "${flags[@]}"
           flutter build apk "${flags[@]}" --split-per-abi
 

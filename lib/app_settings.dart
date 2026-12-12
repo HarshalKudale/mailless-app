@@ -32,10 +32,14 @@ Color inboxColour(String id) =>
 enum _State {
   loading,
 
-  /// Your own server.
-  own,
+  /// This build was made without Firebase (README, Notifications).
+  unbuilt,
 
-  /// This build or the service has no way to send them.
+  /// Your own server hasn't been given its Firebase key.
+  unconfigured,
+
+  /// They can't be set up right now: not reached, or MailLess Cloud isn't
+  /// sending.
   unavailable,
 
   /// Android won't show them.
@@ -92,11 +96,12 @@ class _AppSettingsState extends State<AppSettings> with WidgetsBindingObserver {
   }
 
   Future<void> _look() async {
-    if (!widget.cloud) return setState(() => _state = _State.own);
     _State state;
     try {
-      state = !await _notifications.possible()
-          ? _State.unavailable
+      state = !await _notifications.push.available()
+          ? _State.unbuilt
+          : !await _notifications.serverSends()
+          ? (widget.cloud ? _State.unavailable : _State.unconfigured)
           : await _notifications.push.allowed()
           ? _State.on
           : _State.blocked;
@@ -108,7 +113,8 @@ class _AppSettingsState extends State<AppSettings> with WidgetsBindingObserver {
     if (state != _State.on) return;
     unawaited(_notifications.sync());
     try {
-      final api = _notifications.cloud;
+      final api = _notifications.server;
+      if (api == null) return;
       final inboxes = await api.inboxes(await readCookies(api.origin));
       if (mounted) setState(() => _inboxes = inboxes);
     } catch (_) {
@@ -165,12 +171,20 @@ class _AppSettingsState extends State<AppSettings> with WidgetsBindingObserver {
                 _Card([
                   ...switch (_state) {
                     _State.loading => const [_Row('Checking…')],
-                    _State.own => const [
+                    _State.unbuilt => const [
                       _Row(
-                        'Not on your own server yet',
+                        'Not in this app',
                         text:
-                            'For alerts on this phone, add an ntfy relay to an '
-                            'inbox.',
+                            'This build was made without Firebase. For alerts '
+                            'on this phone, add an ntfy relay to an inbox.',
+                      ),
+                    ],
+                    _State.unconfigured => const [
+                      _Row(
+                        'Not set up on your server',
+                        text:
+                            'Give it the FCM_SERVICE_ACCOUNT secret, or add an '
+                            'ntfy relay to an inbox.',
                       ),
                     ],
                     _State.unavailable => const [
