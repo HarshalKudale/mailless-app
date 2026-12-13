@@ -11,7 +11,7 @@ class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key, required this.onDone, this.cloud = true});
   final void Function(Start) onDone;
 
-  /// Whether this build has a MailLess Cloud. Without one, the last page is the
+  /// Whether this build has a PostSink Cloud. Without one, the last page is the
   /// way to your own.
   final bool cloud;
 
@@ -362,14 +362,14 @@ class _Where extends StatelessWidget {
     children: [
       const Spacer(),
       Text(
-        cloud ? 'Where does your mail live?' : 'Connect your MailLess.',
+        cloud ? 'Where does your mail live?' : 'Connect your PostSink.',
         style: headline(context),
       ),
       const SizedBox(height: 10),
       Text(
         cloud
             ? 'Hosted for you, or on your own Cloudflare. You can switch later.'
-            : 'This app opens the MailLess you run on your own Cloudflare.',
+            : 'This app opens the PostSink you run on your own Cloudflare.',
         style: TextStyle(fontSize: 17, color: context.paint.muted),
       ),
       const SizedBox(height: 26),
@@ -377,7 +377,7 @@ class _Where extends StatelessWidget {
         Choice(
           first: true,
           icon: Icons.cloud_outlined,
-          title: 'MailLess Cloud',
+          title: 'PostSink Cloud',
           text: 'We run it. Free to start, with Google or email.',
           onTap: () => onDone(Start.signUp),
         ),
@@ -387,7 +387,7 @@ class _Where extends StatelessWidget {
         first: !cloud,
         icon: Icons.dns_outlined,
         title: 'Use self deployed',
-        text: 'Your own MailLess, on your own account.',
+        text: 'Your own PostSink, on your own account.',
         onTap: () => onDone(Start.ownServer),
       ),
       const Spacer(),

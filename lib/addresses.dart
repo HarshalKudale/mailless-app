@@ -1,12 +1,12 @@
 import 'dart:io';
 
-/// MailLess Cloud's address, set when the app is built:
+/// PostSink Cloud's address, set when the app is built:
 /// `--dart-define=CLOUD_URL=https://...` (the release workflow takes it from the
 /// `CLOUD_URL` repository variable). It has to be https, or http on a local
 /// network.
 ///
 /// Without it, which is how anyone who builds the app from source gets it, there
-/// is no MailLess Cloud in the app at all: no choice of where mail lives, no
+/// is no PostSink Cloud in the app at all: no choice of where mail lives, no
 /// sign-in with Google or an email, and it opens on the address of your own
 /// instance.
 const cloudUrl = String.fromEnvironment('CLOUD_URL');
@@ -29,7 +29,7 @@ bool _isLocalHost(String host) {
 /// because the password travels with the request.
 String normalizeServerUrl(String input) {
   var text = input.trim();
-  if (text.isEmpty) throw const FormatException('Enter your MailLess address.');
+  if (text.isEmpty) throw const FormatException('Enter your PostSink address.');
   if (!text.contains('://')) text = 'https://$text';
   final uri = Uri.tryParse(text);
   if (uri == null ||
@@ -51,7 +51,7 @@ String normalizeServerUrl(String input) {
 
 /// A saved self-hosted address, checked again as if it were typed: one saved by
 /// an older version, or changed on the phone, must not open plain http to the
-/// internet. Null means use MailLess Cloud.
+/// internet. Null means use PostSink Cloud.
 String? savedServer(String? stored) {
   if (stored == null) return null;
   try {
@@ -61,8 +61,8 @@ String? savedServer(String? stored) {
   }
 }
 
-/// MailLess Cloud's address, held to the same rule: a build pointed at plain
+/// PostSink Cloud's address, held to the same rule: a build pointed at plain
 /// http on the internet stops at start rather than sending passwords over it.
-/// Null when this build has no MailLess Cloud.
+/// Null when this build has no PostSink Cloud.
 Uri? cloudOrigin([String url = cloudUrl]) =>
     url.trim().isEmpty ? null : Uri.parse(normalizeServerUrl(url));

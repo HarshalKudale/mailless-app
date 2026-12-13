@@ -49,8 +49,8 @@ abstract class Push {
 
 class FirebasePush implements Push {
   /// The Android side starts Firebase when the app starts, with the project
-  /// kept by [choose] if there is one (MailLessApplication.kt).
-  static const _app = MethodChannel('mailless/app');
+  /// kept by [choose] if there is one (PostSinkApplication.kt).
+  static const _app = MethodChannel('postsink/app');
 
   Future<bool>? _ready;
 

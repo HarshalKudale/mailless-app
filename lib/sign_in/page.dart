@@ -7,7 +7,7 @@ import '../api.dart';
 import '../theme.dart';
 import '../ui.dart';
 
-/// The shortest password a MailLess takes.
+/// The shortest password a PostSink takes.
 const shortestPassword = 12;
 
 /// A screen's name over its form, with the way to another server underneath.

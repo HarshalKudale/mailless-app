@@ -25,7 +25,7 @@ import 'ui.dart';
 
 const _onboarded = 'onboarded';
 
-/// The address of your own instance. Absent means MailLess Cloud.
+/// The address of your own instance. Absent means PostSink Cloud.
 const _server = 'server';
 
 /// So the app opens on the mail, not on a sign-in page that moves on at once.
@@ -37,7 +37,7 @@ const _usedLink = 'used_link';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(
-    MailLessApp(
+    PostSinkApp(
       prefs: await SharedPreferences.getInstance(),
       links: AppLinks().uriLinkStream,
       push: FirebasePush(),
@@ -46,10 +46,10 @@ Future<void> main() async {
   );
 }
 
-/// MailLess on a phone is its website, with the app's own screens in front of it
+/// PostSink on a phone is its website, with the app's own screens in front of it
 /// until someone is signed in.
-class MailLessApp extends StatefulWidget {
-  const MailLessApp({
+class PostSinkApp extends StatefulWidget {
+  const PostSinkApp({
     super.key,
     required this.prefs,
     required this.links,
@@ -66,7 +66,7 @@ class MailLessApp extends StatefulWidget {
   final Stream<Uri> links;
   final Push push;
 
-  /// MailLess Cloud's address, or null in a build that has none (addresses.dart).
+  /// PostSink Cloud's address, or null in a build that has none (addresses.dart).
   final Uri? cloud;
   final Send send;
   final AskGoogle google;
@@ -76,10 +76,10 @@ class MailLessApp extends StatefulWidget {
   final Duration splash;
 
   @override
-  State<MailLessApp> createState() => _MailLessAppState();
+  State<PostSinkApp> createState() => _PostSinkAppState();
 }
 
-class _MailLessAppState extends State<MailLessApp> {
+class _PostSinkAppState extends State<PostSinkApp> {
   SharedPreferences get _prefs => widget.prefs;
   final _navigator = GlobalKey<NavigatorState>();
   Uri? get _cloud => widget.cloud;
@@ -109,7 +109,7 @@ class _MailLessAppState extends State<MailLessApp> {
   bool get _onCloud =>
       _cloud != null && savedServer(_prefs.getString(_server)) == null;
 
-  /// The server in use: your own if one is saved, else MailLess Cloud. Null in a
+  /// The server in use: your own if one is saved, else PostSink Cloud. Null in a
   /// build without one, until an address is chosen.
   Uri? _origin() {
     final server = savedServer(_prefs.getString(_server));
@@ -188,7 +188,7 @@ class _MailLessAppState extends State<MailLessApp> {
 
   /// At the start the server in use is asked about its Firebase project, if
   /// that could have changed: it is one of your own, or the app was told one.
-  /// MailLess Cloud, which the app is built for, has no need of it.
+  /// PostSink Cloud, which the app is built for, has no need of it.
   Future<void> _open() async {
     if (_prefs.getString(_server) != null ||
         await widget.push.chosen() != null) {
@@ -236,7 +236,7 @@ class _MailLessAppState extends State<MailLessApp> {
     final server = await _navigator.currentState?.push<String>(
       MaterialPageRoute(builder: (_) => ServerScreen(cloud: _cloud != null)),
     );
-    // MailLess Cloud's own address is not a self-deployed one.
+    // PostSink Cloud's own address is not a self-deployed one.
     if (server == null || server == _cloud?.origin) return false;
     await _use(server);
     return true;
@@ -286,7 +286,7 @@ class _MailLessAppState extends State<MailLessApp> {
     if (_splash != null) return const SplashScreen();
     final server = savedServer(_prefs.getString(_server));
     final origin = _origin();
-    // Without a MailLess Cloud there is nowhere to be until an address is chosen.
+    // Without a PostSink Cloud there is nowhere to be until an address is chosen.
     if (_prefs.getBool(_onboarded) != true || origin == null) {
       return OnboardingScreen(onDone: _start, cloud: cloud != null);
     }
@@ -329,7 +329,7 @@ class _MailLessAppState extends State<MailLessApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'MailLess',
+    title: 'PostSink',
     debugShowCheckedModeBanner: false,
     theme: appTheme(Brightness.light),
     darkTheme: appTheme(Brightness.dark),

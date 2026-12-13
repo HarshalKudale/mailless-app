@@ -28,13 +28,13 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
-        MethodChannel(messenger, "mailless/cookies").setMethodCallHandler(::cookies)
-        MethodChannel(messenger, "mailless/app").setMethodCallHandler { call, result ->
+        MethodChannel(messenger, "postsink/cookies").setMethodCallHandler(::cookies)
+        MethodChannel(messenger, "postsink/app").setMethodCallHandler { call, result ->
             when (call.method) {
                 "version" -> result.success(packageManager.getPackageInfo(packageName, 0).versionName)
-                "firebase" -> result.success(MailLessApplication.firebaseJson(this))
+                "firebase" -> result.success(PostSinkApplication.firebaseJson(this))
                 "useFirebase" -> {
-                    MailLessApplication.useFirebase(this, call.arguments as String?)
+                    PostSinkApplication.useFirebase(this, call.arguments as String?)
                     result.success(null)
                 }
                 "restart" -> {

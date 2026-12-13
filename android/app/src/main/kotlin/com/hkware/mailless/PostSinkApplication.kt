@@ -9,7 +9,7 @@ import org.json.JSONObject
 // Starts Firebase, as Firebase would by itself, except with the project a server asked for if the app was told one
 // (lib/firebase_config.dart), and the one it was built with if not. It has to happen here, before anything else runs:
 // a notification can start the app with no screen, and Firebase takes its project once per start.
-class MailLessApplication : Application() {
+class PostSinkApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         val chosen = chosenFirebase(this)

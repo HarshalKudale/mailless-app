@@ -17,9 +17,9 @@ import 'ui.dart';
 /// save itself, or that it changed between light and dark.
 const _tellTheApp = '''
 (() => {
-  if (window.mailLessTells) return;
-  window.mailLessTells = true;
-  new MutationObserver(() => MailLessApp.postMessage('{"theme":true}'))
+  if (window.postSinkTells) return;
+  window.postSinkTells = true;
+  new MutationObserver(() => PostSinkApp.postMessage('{"theme":true}'))
     .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   const make = URL.createObjectURL.bind(URL), made = new Map();
   URL.createObjectURL = (blob) => { const url = make(blob); made.set(url, blob); return url; };
@@ -29,7 +29,7 @@ const _tellTheApp = '''
     if (!blob) return;
     e.preventDefault();
     const name = a.download, reader = new FileReader();
-    reader.onload = () => MailLessApp.postMessage(JSON.stringify({ name, data: reader.result.slice(reader.result.indexOf(',') + 1) }));
+    reader.onload = () => PostSinkApp.postMessage(JSON.stringify({ name, data: reader.result.slice(reader.result.indexOf(',') + 1) }));
     reader.readAsDataURL(blob);
   }, true);
 })()
@@ -59,7 +59,7 @@ const _paperColour = '''
 })()
 ''';
 
-/// The website of one MailLess, signed in, filling the screen. Signing in is not
+/// The website of one PostSink, signed in, filling the screen. Signing in is not
 /// its job: the moment the website asks for it, the app takes over.
 class Shell extends StatefulWidget {
   const Shell({
@@ -76,7 +76,7 @@ class Shell extends StatefulWidget {
   final Uri home;
   final bool cloud;
 
-  /// Whether this build has a MailLess Cloud to go to.
+  /// Whether this build has a PostSink Cloud to go to.
   final bool hasCloud;
   final VoidCallback onSignedOut;
 
@@ -128,8 +128,15 @@ class _ShellState extends State<Shell> {
     return WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       // The website also looks for this name, to tell it is inside the app.
-      ..addJavaScriptChannel('MailLessApp', onMessageReceived: _fromPage)
+      ..addJavaScriptChannel('PostSinkApp', onMessageReceived: _fromPage)
       // The website shows a way to the app's settings where it finds this one.
+      ..addJavaScriptChannel(
+        'PostSinkAppSettings',
+        onMessageReceived: (_) => _settings(),
+      )
+      // The same two under their names from before the rename, for a server
+      // that hasn't been updated yet.
+      ..addJavaScriptChannel('MailLessApp', onMessageReceived: _fromPage)
       ..addJavaScriptChannel(
         'MailLessAppSettings',
         onMessageReceived: (_) => _settings(),
@@ -353,7 +360,7 @@ class _ShellState extends State<Shell> {
                       widget.cloud
                           ? 'Use self deployed'
                           : widget.hasCloud
-                          ? 'Use MailLess Cloud'
+                          ? 'Use PostSink Cloud'
                           : 'Use another address',
                     ),
                   ),
@@ -380,7 +387,7 @@ class _ShellState extends State<Shell> {
       const Center(child: Stamp('NOT\nDELIVERED')),
       const SizedBox(height: 30),
       Text(
-        'Can\'t reach MailLess',
+        'Can\'t reach PostSink',
         textAlign: TextAlign.center,
         style: headline(context, 30),
       ),

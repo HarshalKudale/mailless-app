@@ -9,7 +9,7 @@ enum Where {
   outside,
 }
 
-/// Keeps the web view on one MailLess. The exception is a sign-in that leaves and
+/// Keeps the web view on one PostSink. The exception is a sign-in that leaves and
 /// comes back (connecting a Cloudflare account, or Cloudflare Access): in the
 /// phone's browser it would come back to a browser that isn't signed in.
 class Browsing {
@@ -49,7 +49,7 @@ bool signedOutPage(String path) =>
 /// Where Back leaves the app rather than going to an earlier page.
 bool isFirstScreen(Uri url) => url.path == '/mail' && !url.hasQuery;
 
-/// The token of an emailed set-password link to MailLess Cloud, or null for any
+/// The token of an emailed set-password link to PostSink Cloud, or null for any
 /// other link.
 String? passwordToken(Uri link, Uri cloud) {
   if (link.scheme != cloud.scheme ||

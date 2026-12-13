@@ -225,7 +225,7 @@ class BrandBar extends StatelessWidget {
             const Mark(),
             const SizedBox(width: 10),
             const Text(
-              'MailLess',
+              'PostSink',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
           ] else
@@ -618,7 +618,7 @@ class SwitchServer extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        toCloud ? 'Use MailLess Cloud' : 'Use self deployed',
+                        toCloud ? 'Use PostSink Cloud' : 'Use self deployed',
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -628,7 +628,7 @@ class SwitchServer extends StatelessWidget {
                         text ??
                             (toCloud
                                 ? 'No server of your own needed'
-                                : 'Sign in to your own MailLess'),
+                                : 'Sign in to your own PostSink'),
                         style: TextStyle(fontSize: 12, color: p.muted),
                       ),
                     ],

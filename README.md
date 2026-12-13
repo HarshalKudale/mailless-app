@@ -1,9 +1,9 @@
-# MailLess app
+# PostSink app
 
-The phone app for [MailLess](https://github.com/HarshalKudale/mailless), an inbox for contact forms and webhooks.
+The phone app for [PostSink](https://github.com/HarshalKudale/mailless), an inbox for contact forms and webhooks.
 
-Signing in happens on the app's own screens: **MailLess Cloud** with Google or email and password, or, through
-*Use self deployed*, your own instance (in a build without a MailLess Cloud address, that is the only choice). After that the app is the MailLess website, on the whole screen. The dashboard, and
+Signing in happens on the app's own screens: **PostSink Cloud** with Google or email and password, or, through
+*Use self deployed*, your own instance (in a build without a PostSink Cloud address, that is the only choice). After that the app is the PostSink website, on the whole screen. The dashboard, and
 anything new in it, comes from the server you signed in to, so the app doesn't need an update when the web dashboard changes.
 
 ## Install (Android)
@@ -14,6 +14,9 @@ phone. Android asks you to allow installs from your browser the first time. Most
 
 From 0.3 the app has a new ID, `com.hkware.mailless`, so it installs beside an older version instead of updating it.
 Uninstall the old one and sign in again.
+
+PostSink was called MailLess until December 2026. The app ID stays `com.hkware.mailless`, so the renamed app updates the
+one you have.
 
 ## Signing in
 
@@ -40,7 +43,7 @@ Uninstall the old one and sign in again.
 
 ## Notifications
 
-The server you are signed in to, MailLess Cloud or your own, pushes them through Firebase Cloud Messaging. The app asks once, after your first sign-in. In App settings
+The server you are signed in to, PostSink Cloud or your own, pushes them through Firebase Cloud Messaging. The app asks once, after your first sign-in. In App settings
 you choose new messages, relay failures, which inboxes, and whether a notification shows the sender and subject (that
 text passes through Google). They stop when you sign out, and after 30 days without opening the app. While the app is
 on screen, Android shows none.
@@ -53,15 +56,15 @@ The app starts Firebase with one of two projects:
 - **The one the server names**: a server that sends notifications can also say which Firebase project to use, as its
   `push_config` (the four values `apiKey`, `appId`, `messagingSenderId`, `projectId` of that project's Android app, which
   are not secret). Connecting to such a server, the app keeps them, **restarts**, and from then on uses them in place of the
-  built-in project. Connecting to a server that names none, MailLess Cloud for one, puts the built-in one back, again with a
+  built-in project. Connecting to a server that names none, PostSink Cloud for one, puts the built-in one back, again with a
   restart. This is what lets the published app be used with your own Firebase project, with no build of your own.
-  Self-hosting is set up in [MailLess's README](https://github.com/HarshalKudale/MailLess#notifications-on-your-phone-optional).
+  Self-hosting is set up in [PostSink's README](https://github.com/HarshalKudale/MailLess#notifications-on-your-phone-optional).
   A build with no `google-services.json` at all can get its project this way too.
 
 The server needs the other half either way: the `FCM_SERVICE_ACCOUNT` secret, a service account key **of the same Firebase
 project**, since a token only works with the project that made it. So:
 
-- **You, building the official app**: the built-in project is yours. Put its key on MailLess Cloud's Worker and on your own
+- **You, building the official app**: the built-in project is yours. Put its key on PostSink Cloud's Worker and on your own
   self-hosted Worker, and that one build is sent notifications by both. (Name the project on a Worker, and the app uses that
   instead, which is what you want for testing another one.)
 - **Someone using the published app with their own deployment**: make a Firebase project, add an Android app
@@ -100,9 +103,9 @@ Push a version tag. The [release workflow](.github/workflows/release.yml) tests,
 git tag v0.4.0 && git push origin v0.4.0
 ```
 
-MailLess Cloud is in the app only if the build is told where it is: the workflow passes the repository **variable**
+PostSink Cloud is in the app only if the build is told where it is: the workflow passes the repository **variable**
 `CLOUD_URL` (Settings → Secrets and variables → Actions → Variables) as `--dart-define=CLOUD_URL=...`. Without it, as in a
-fork or a build from source, the app has no MailLess Cloud and no Google sign-in: it opens on the address of your own
+fork or a build from source, the app has no PostSink Cloud and no Google sign-in: it opens on the address of your own
 instance. Nothing about Google is set at build time; the sign-in client comes from the server, and only the official key
 is registered with it.
 
@@ -137,7 +140,7 @@ flutter analyze
 flutter test
 ```
 
-Run it as MailLess Cloud's app with `--dart-define=CLOUD_URL=https://...`, or point it at a local `wrangler dev` with
+Run it as PostSink Cloud's app with `--dart-define=CLOUD_URL=https://...`, or point it at a local `wrangler dev` with
 `--dart-define=CLOUD_URL=http://localhost:8787` and `adb reverse tcp:8787 tcp:8787`. Without `CLOUD_URL`, the app connects to
 your own instance only; type the local address in then (the tests cover both).
 
@@ -146,17 +149,18 @@ your own instance only; type the local address in then (the tests cover both).
 The app has its own screens for getting in (`lib/onboarding.dart`, `lib/server.dart`, `lib/sign_in/`) and App settings.
 Signing in calls these routes, and hands the `Set-Cookie` headers they answer with to the web view:
 
-- MailLess Cloud: `/api/auth/email/login`, `/link`, `/password`, and `/api/auth/google/app`;
+- PostSink Cloud: `/api/auth/email/login`, `/link`, `/password`, and `/api/auth/google/app`;
 - your own instance: `/api/admin/login`, `/setup`, `/recover`;
 - both: `/api/admin/session`, which says how to sign in.
 
 For notifications, with the web view's own cookie, the app also calls the server's `/api/admin/inboxes` and
 `PUT /api/admin/push`, and `/api/push/forget` once signed out; `/api/admin/session` says whether the server can send them
-(`push`, and the project to use as `push_config`: at the top for your own instance, in `extension` for MailLess Cloud). A tapped notification opens
+(`push`, and the project to use as `push_config`: at the top for your own instance, in `extension` for PostSink Cloud). A tapped notification opens
 `/mail/inbox/{id}?m={message}`.
 
-The website knows the app by the JavaScript channel named `MailLessApp`, and shows its gear when there is one named
-`MailLessAppSettings`. The app, in turn, relies on a few things in it:
+The website knows the app by the JavaScript channel named `PostSinkApp`, and shows its gear when there is one named
+`PostSinkAppSettings`. It also adds both under their old names, `MailLessApp` and `MailLessAppSettings`, for a server
+that hasn't been updated since the rename. The app, in turn, relies on a few things in it:
 
 - being signed out shows as `/login`, `/signup`, `/reset` or `/set-password`, which is when the app takes over again;
 - exports are downloaded through a `blob:` link with a `download` name;

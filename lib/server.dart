@@ -6,20 +6,20 @@ import 'sign_in/page.dart';
 import 'theme.dart';
 import 'ui.dart';
 
-/// Throws unless the address answers as a MailLess, so a typo doesn't take a
+/// Throws unless the address answers as a PostSink, so a typo doesn't take a
 /// password to some other site.
-Future<void> answersAsMailLess(Uri origin) => Api(origin).info();
+Future<void> answersAsPostSink(Uri origin) => Api(origin).info();
 
-/// The address of a self-hosted MailLess. Pops with its origin.
+/// The address of a self-hosted PostSink. Pops with its origin.
 class ServerScreen extends StatefulWidget {
   const ServerScreen({
     super.key,
-    this.check = answersAsMailLess,
+    this.check = answersAsPostSink,
     this.cloud = true,
   });
   final Future<void> Function(Uri origin) check;
 
-  /// Whether this build has a MailLess Cloud to offer instead.
+  /// Whether this build has a PostSink Cloud to offer instead.
   final bool cloud;
 
   @override
@@ -85,7 +85,7 @@ class _ServerScreenState extends State<ServerScreen> with Sending {
     }
     return SignInPage(
       title: 'Self deployed',
-      text: 'Enter the address of your own MailLess dashboard.',
+      text: 'Enter the address of your own PostSink dashboard.',
       onBack: () => Navigator.pop(context),
       footer: widget.cloud
           ? SwitchServer(toCloud: true, onTap: () => Navigator.pop(context))

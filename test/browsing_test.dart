@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mailless/addresses.dart';
-import 'package:mailless/browsing.dart';
+import 'package:postsink/addresses.dart';
+import 'package:postsink/browsing.dart';
 
 void main() {
   test('addresses are tidied into an origin', () {
@@ -37,21 +37,21 @@ void main() {
 
   test('the cloud address must be https unless it is local', () {
     expect(
-      cloudOrigin('https://usemailless.com')!.toString(),
-      'https://usemailless.com',
+      cloudOrigin('https://usepostsink.com')!.toString(),
+      'https://usepostsink.com',
     );
     expect(
       cloudOrigin('http://localhost:8787')!.toString(),
       'http://localhost:8787',
     );
-    expect(() => cloudOrigin('http://usemailless.com'), throwsFormatException);
+    expect(() => cloudOrigin('http://usepostsink.com'), throwsFormatException);
     // A build without one has none.
     expect(cloudOrigin(''), isNull);
   });
 
   Where go(Browsing b, String url) => b.decide(Uri.parse(url));
 
-  test('stays on its own MailLess; everything else goes to the phone', () {
+  test('stays on its own PostSink; everything else goes to the phone', () {
     final b = Browsing(Uri.parse('https://mail.example.com'));
     expect(go(b, 'https://mail.example.com/settings'), Where.inside);
     expect(go(b, 'https://mail.example.com.evil.test/'), Where.outside);
@@ -89,16 +89,16 @@ void main() {
     expect(first('/settings'), false);
   });
 
-  test('only MailLess Cloud\'s set-password link carries a token', () {
-    final cloud = Uri.parse('https://mailless.example.com');
+  test('only PostSink Cloud\'s set-password link carries a token', () {
+    final cloud = Uri.parse('https://postsink.example.com');
     String? token(String link) => passwordToken(Uri.parse(link), cloud);
-    expect(token('https://mailless.example.com/set-password#token=abc'), 'abc');
+    expect(token('https://postsink.example.com/set-password#token=abc'), 'abc');
     for (final other in [
-      'https://mailless.example.com/set-password',
-      'https://mailless.example.com/set-password#token=',
-      'https://mailless.example.com/login#token=abc',
+      'https://postsink.example.com/set-password',
+      'https://postsink.example.com/set-password#token=',
+      'https://postsink.example.com/login#token=abc',
       'https://evil.example.com/set-password#token=abc',
-      'http://mailless.example.com/set-password#token=abc',
+      'http://postsink.example.com/set-password#token=abc',
     ]) {
       expect(token(other), null, reason: other);
     }
