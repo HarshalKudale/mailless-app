@@ -1,4 +1,4 @@
-package com.hkware.mailless
+package com.hkware.postsink
 
 import android.app.Application
 import android.content.Context
@@ -17,7 +17,7 @@ class PostSinkApplication : Application() {
     }
 
     companion object {
-        private const val STORE = "mailless_firebase"
+        private const val STORE = "postsink_firebase"
         private const val KEY = "project"
 
         fun firebaseJson(context: Context): String? = context.getSharedPreferences(STORE, MODE_PRIVATE).getString(KEY, null)

@@ -1,6 +1,6 @@
 # PostSink app
 
-The phone app for [PostSink](https://github.com/HarshalKudale/mailless), an inbox for contact forms and webhooks.
+The phone app for [PostSink](https://github.com/PostSink/postsink), an inbox for contact forms and webhooks.
 
 Signing in happens on the app's own screens: **PostSink Cloud** with Google or email and password, or, through
 *Use self deployed*, your own instance (in a build without a PostSink Cloud address, that is the only choice). After that the app is the PostSink website, on the whole screen. The dashboard, and
@@ -8,15 +8,9 @@ anything new in it, comes from the server you signed in to, so the app doesn't n
 
 ## Install (Android)
 
-Download an APK from the [latest release](https://github.com/HarshalKudale/mailless-app/releases/latest) and open it on your
+Download an APK from the [latest release](https://github.com/PostSink/postsink-app/releases/latest) and open it on your
 phone. Android asks you to allow installs from your browser the first time. Most phones want the `arm64-v8a` file; the
 `universal` one works on all of them.
-
-From 0.3 the app has a new ID, `com.hkware.mailless`, so it installs beside an older version instead of updating it.
-Uninstall the old one and sign in again.
-
-PostSink was called MailLess until December 2026. The app ID stays `com.hkware.mailless`, so the renamed app updates the
-one you have.
 
 ## Signing in
 
@@ -51,14 +45,14 @@ on screen, Android shows none.
 The app starts Firebase with one of two projects:
 
 - **The one it was built with**: `android/app/google-services.json`, from your Firebase project's Android app
-  (`com.hkware.mailless`). It is not kept in git; the release workflow writes it from the `GOOGLE_SERVICES_JSON` secret, and
+  (`com.hkware.postsink`). It is not kept in git; the release workflow writes it from the `GOOGLE_SERVICES_JSON` secret, and
   without that secret warns and builds without it.
 - **The one the server names**: a server that sends notifications can also say which Firebase project to use, as its
   `push_config` (the four values `apiKey`, `appId`, `messagingSenderId`, `projectId` of that project's Android app, which
   are not secret). Connecting to such a server, the app keeps them, **restarts**, and from then on uses them in place of the
   built-in project. Connecting to a server that names none, PostSink Cloud for one, puts the built-in one back, again with a
   restart. This is what lets the published app be used with your own Firebase project, with no build of your own.
-  Self-hosting is set up in [PostSink's README](https://github.com/HarshalKudale/MailLess#notifications-on-your-phone-optional).
+  Self-hosting is set up in [PostSink's README](https://github.com/PostSink/postsink#notifications-on-your-phone-optional).
   A build with no `google-services.json` at all can get its project this way too.
 
 The server needs the other half either way: the `FCM_SERVICE_ACCOUNT` secret, a service account key **of the same Firebase
@@ -68,7 +62,7 @@ project**, since a token only works with the project that made it. So:
   self-hosted Worker, and that one build is sent notifications by both. (Name the project on a Worker, and the app uses that
   instead, which is what you want for testing another one.)
 - **Someone using the published app with their own deployment**: make a Firebase project, add an Android app
-  `com.hkware.mailless` to it, and give your Worker the service account key and `FCM_CLIENT_CONFIG`. Nothing is built.
+  `com.hkware.postsink` to it, and give your Worker the service account key and `FCM_CLIENT_CONFIG`. Nothing is built.
 - **Someone building the app from source**: either of those, or bake your own `google-services.json` in.
 - Without the file or a server that names a project the app has no notifications; without the secret the server sends none,
   and App settings says which half is missing.
@@ -110,7 +104,7 @@ instance. Nothing about Google is set at build time; the sign-in client comes fr
 is registered with it.
 
 ```bash
-gh variable set CLOUD_URL --body https://mailless.harshalkudale.com
+gh variable set CLOUD_URL --body https://in.postsink.com
 ```
 
 To try a build first, run the same workflow by hand (`gh workflow run release.yml`). It signs the APKs with the release key
@@ -159,8 +153,7 @@ For notifications, with the web view's own cookie, the app also calls the server
 `/mail/inbox/{id}?m={message}`.
 
 The website knows the app by the JavaScript channel named `PostSinkApp`, and shows its gear when there is one named
-`PostSinkAppSettings`. It also adds both under their old names, `MailLessApp` and `MailLessAppSettings`, for a server
-that hasn't been updated since the rename. The app, in turn, relies on a few things in it:
+`PostSinkAppSettings`. The app, in turn, relies on a few things in it:
 
 - being signed out shows as `/login`, `/signup`, `/reset` or `/set-password`, which is when the app takes over again;
 - exports are downloaded through a `blob:` link with a `download` name;

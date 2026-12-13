@@ -1,4 +1,4 @@
-package com.hkware.mailless
+package com.hkware.postsink
 
 import android.app.NotificationChannel
 import android.app.NotificationManager

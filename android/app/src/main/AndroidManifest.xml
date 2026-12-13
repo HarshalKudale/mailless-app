@@ -38,7 +38,7 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="https" android:host="mailless.harshalkudale.com" android:path="/set-password"/>
+                <data android:scheme="https" android:host="in.postsink.com" android:path="/set-password"/>
             </intent-filter>
             <!-- app_links reads links; Flutter must not also treat them as screens. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
