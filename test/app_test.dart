@@ -558,16 +558,6 @@ void main() {
     );
   });
 
-  testWidgets('App settings, from a server from before the rename', (
-    tester,
-  ) async {
-    phone.built = true;
-    await open(tester, signedIn);
-    web.post('MailLessAppSettings', 'open');
-    await wait(tester);
-    expect(find.text('App settings'), findsOneWidget);
-  });
-
   testWidgets('App settings on your own server, and changing server', (
     tester,
   ) async {

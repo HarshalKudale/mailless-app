@@ -33,14 +33,12 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
             <!-- The emailed set-password link. PostSink Cloud vouches for the app in
-                 /.well-known/assetlinks.json, so only the released, signed app gets it. Links are sent from
-                 in.postsink.com; the old address stays for links already in someone's inbox. -->
+                 /.well-known/assetlinks.json, so only the released, signed app gets it. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https" android:host="in.postsink.com" android:path="/set-password"/>
-                <data android:scheme="https" android:host="mailless.harshalkudale.com" android:path="/set-password"/>
             </intent-filter>
             <!-- app_links reads links; Flutter must not also treat them as screens. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>

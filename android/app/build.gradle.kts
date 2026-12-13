@@ -18,7 +18,7 @@ val keyProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.hkware.mailless"
+    namespace = "com.hkware.postsink"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -28,7 +28,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.hkware.mailless"
+        applicationId = "com.hkware.postsink"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

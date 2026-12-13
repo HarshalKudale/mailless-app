@@ -134,13 +134,6 @@ class _ShellState extends State<Shell> {
         'PostSinkAppSettings',
         onMessageReceived: (_) => _settings(),
       )
-      // The same two under their names from before the rename, for a server
-      // that hasn't been updated yet.
-      ..addJavaScriptChannel('MailLessApp', onMessageReceived: _fromPage)
-      ..addJavaScriptChannel(
-        'MailLessAppSettings',
-        onMessageReceived: (_) => _settings(),
-      )
       ..setNavigationDelegate(
         NavigationDelegate(
           onNavigationRequest: _decide,
