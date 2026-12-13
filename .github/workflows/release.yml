@@ -102,7 +102,7 @@ jobs:
           **Which file?** Most phones and tablets: \`postsink-$GITHUB_REF_NAME-arm64-v8a.apk\`.
           Not sure: \`postsink-$GITHUB_REF_NAME-universal.apk\` (larger, works on all of them).
 
-          Sign in to PostSink Cloud, or to your own [PostSink](https://github.com/HarshalKudale/mailless) instance.
+          Sign in to PostSink Cloud, or to your own [PostSink](https://github.com/PostSink/mailless) instance.
 
           Coming from 0.2 or earlier? This installs as a new app. Uninstall the old one.
           NOTES
