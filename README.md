@@ -1,6 +1,6 @@
 # PostSink app
 
-The phone app for [PostSink](https://github.com/PostSink/mailless), an inbox for contact forms and webhooks.
+The phone app for [PostSink](https://github.com/PostSink/postsink), an inbox for contact forms and webhooks.
 
 Signing in happens on the app's own screens: **PostSink Cloud** with Google or email and password, or, through
 *Use self deployed*, your own instance (in a build without a PostSink Cloud address, that is the only choice). After that the app is the PostSink website, on the whole screen. The dashboard, and
@@ -8,7 +8,7 @@ anything new in it, comes from the server you signed in to, so the app doesn't n
 
 ## Install (Android)
 
-Download an APK from the [latest release](https://github.com/PostSink/mailless-app/releases/latest) and open it on your
+Download an APK from the [latest release](https://github.com/PostSink/postsink-app/releases/latest) and open it on your
 phone. Android asks you to allow installs from your browser the first time. Most phones want the `arm64-v8a` file; the
 `universal` one works on all of them.
 
@@ -58,7 +58,7 @@ The app starts Firebase with one of two projects:
   are not secret). Connecting to such a server, the app keeps them, **restarts**, and from then on uses them in place of the
   built-in project. Connecting to a server that names none, PostSink Cloud for one, puts the built-in one back, again with a
   restart. This is what lets the published app be used with your own Firebase project, with no build of your own.
-  Self-hosting is set up in [PostSink's README](https://github.com/PostSink/mailless#notifications-on-your-phone-optional).
+  Self-hosting is set up in [PostSink's README](https://github.com/PostSink/postsink#notifications-on-your-phone-optional).
   A build with no `google-services.json` at all can get its project this way too.
 
 The server needs the other half either way: the `FCM_SERVICE_ACCOUNT` secret, a service account key **of the same Firebase
