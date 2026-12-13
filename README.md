@@ -107,6 +107,9 @@ is registered with it.
 gh variable set CLOUD_URL --body https://in.postsink.com
 ```
 
+That one variable is the only place the address lives. The emailed set-password link opens the app for the same host: Gradle reads
+it from the `CLOUD_URL` the build is given and fills it into the manifest. Without a `CLOUD_URL` that link is not claimed by the app.
+
 To try a build first, run the same workflow by hand (`gh workflow run release.yml`). It signs the APKs with the release key
 and keeps them with the run, without publishing anything.
 
