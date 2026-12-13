@@ -110,7 +110,7 @@ instance. Nothing about Google is set at build time; the sign-in client comes fr
 is registered with it.
 
 ```bash
-gh variable set CLOUD_URL --body https://mailless.harshalkudale.com
+gh variable set CLOUD_URL --body https://in.postsink.com
 ```
 
 To try a build first, run the same workflow by hand (`gh workflow run release.yml`). It signs the APKs with the release key

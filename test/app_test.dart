@@ -16,7 +16,7 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 import 'fake_web_view.dart';
 
 /// PostSink Cloud, in a build that has one.
-final cloud = Uri.parse('https://mailless.harshalkudale.com');
+final cloud = Uri.parse('https://in.postsink.com');
 
 const _session =
     'cmfr_session=s; Max-Age=604800; Path=/; HttpOnly; Secure; SameSite=Strict';
@@ -54,7 +54,7 @@ class _Servers {
     asked.add('$method $url ${body ?? ''}'.trim());
     if (down) return const Reply(503);
     if (url.path == '/api/admin/session') {
-      final cloud = url.host == 'mailless.harshalkudale.com';
+      final cloud = url.host == 'in.postsink.com';
       return Reply(
         200,
         body: {
@@ -267,18 +267,18 @@ void main() {
     await press(tester, 'Sign in');
     expect(
       servers.asked.last,
-      'POST https://mailless.harshalkudale.com/api/auth/email/login '
+      'POST https://in.postsink.com/api/auth/email/login '
       '{email: alex@example.com, password: a long password}',
     );
     expect(kept.single, {
-      'url': 'https://mailless.harshalkudale.com',
+      'url': 'https://in.postsink.com',
       'cookies': [_session],
     });
-    expect(web.loaded.single, 'https://mailless.harshalkudale.com/mail');
+    expect(web.loaded.single, 'https://in.postsink.com/mail');
     expect(prefs.getBool('signed_in'), true);
 
     // The website asking for a sign-in brings the app's own screen back.
-    web.moveTo('https://mailless.harshalkudale.com/login?back=%2Fmail');
+    web.moveTo('https://in.postsink.com/login?back=%2Fmail');
     await tester.pumpAndSettle();
     expect(find.text('Welcome back.'), findsOneWidget);
     expect(prefs.getBool('signed_in'), false);
@@ -304,10 +304,10 @@ void main() {
     await press(tester, 'Continue with Google');
     expect(
       servers.asked.last,
-      'POST https://mailless.harshalkudale.com/api/auth/google/app '
+      'POST https://in.postsink.com/api/auth/google/app '
       '{id_token: token-for-web-client}',
     );
-    expect(web.loaded.single, 'https://mailless.harshalkudale.com/mail');
+    expect(web.loaded.single, 'https://in.postsink.com/mail');
   });
 
   testWidgets('no Google button where the server has no client for it', (
@@ -339,7 +339,7 @@ void main() {
       'server': 'https://mail.example.com',
     });
     final link = Uri.parse(
-      'https://mailless.harshalkudale.com/set-password#token=t1',
+      'https://in.postsink.com/set-password#token=t1',
     );
     links.add(link);
     await tester.pumpAndSettle();
@@ -347,11 +347,11 @@ void main() {
     await press(tester, 'Save and sign in');
     expect(
       servers.asked.last,
-      'POST https://mailless.harshalkudale.com/api/auth/email/password '
+      'POST https://in.postsink.com/api/auth/email/password '
       '{token: t1, password: a long password}',
     );
     expect(prefs.getString('server'), null);
-    expect(web.loaded.single, 'https://mailless.harshalkudale.com/mail');
+    expect(web.loaded.single, 'https://in.postsink.com/mail');
 
     // Android handing the same link over again changes nothing.
     links.add(link);
@@ -475,14 +475,14 @@ void main() {
         send: servers.send,
       ),
     );
-    expect(web.loaded.single, 'https://mailless.harshalkudale.com/mail');
+    expect(web.loaded.single, 'https://in.postsink.com/mail');
     expect(find.byType(TextButton), findsNothing);
     expect(servers.asked, isEmpty);
   });
 
   const signedIn = <String, Object>{'onboarded': true, 'signed_in': true};
   const registered =
-      'PUT https://mailless.harshalkudale.com/api/admin/push '
+      'PUT https://in.postsink.com/api/admin/push '
       '{token: this-phone, new_messages: true, relay_failures: true, '
       'previews: true, muted: []}';
 
@@ -500,12 +500,12 @@ void main() {
     expect(prefs.getString('push_token'), 'this-phone');
 
     // Signing out stops them, without needing the session.
-    web.moveTo('https://mailless.harshalkudale.com/login');
+    web.moveTo('https://in.postsink.com/login');
     await tester.pumpAndSettle();
     expect(
       servers.asked,
       contains(
-        'POST https://mailless.harshalkudale.com/api/push/forget '
+        'POST https://in.postsink.com/api/push/forget '
         '{token: this-phone}',
       ),
     );
@@ -521,7 +521,7 @@ void main() {
     await press(tester, 'Sign in');
     await press(tester, 'Not now');
     expect(phone.asks, 0);
-    web.moveTo('https://mailless.harshalkudale.com/login');
+    web.moveTo('https://in.postsink.com/login');
     await tester.pumpAndSettle();
     await press(tester, 'Sign in');
     expect(find.text('Hear the post arrive.'), findsNothing);
@@ -796,7 +796,7 @@ void main() {
     await wait(tester);
     expect(
       web.loaded.last,
-      'https://mailless.harshalkudale.com/mail/inbox/i1?m=m-1',
+      'https://in.postsink.com/mail/inbox/i1?m=m-1',
     );
     // Nothing that isn't an id gets into the address.
     phone.taps.add((inbox: '../settings', message: 'm-1'));
