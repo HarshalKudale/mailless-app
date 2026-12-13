@@ -1,3 +1,5 @@
+import java.net.URI
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -16,6 +18,16 @@ val keyProperties = Properties().apply {
     val file = rootProject.file("key.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
+
+// The emailed set-password link opens the app for PostSink Cloud's host: the host of the CLOUD_URL the app is built with
+// (Flutter passes --dart-define values to Gradle encoded). With none, the link filter points at a host that can't exist.
+val cloudHost: String = ((project.findProperty("dart-defines") as String?) ?: "").split(",")
+    .filter { it.isNotEmpty() }
+    .map { String(Base64.getDecoder().decode(it)) }
+    .firstOrNull { it.startsWith("CLOUD_URL=") }
+    ?.substringAfter("=")
+    ?.let { runCatching { URI(it).host }.getOrNull() }
+    ?: "cloud.invalid"
 
 android {
     namespace = "com.hkware.postsink"
@@ -39,6 +51,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["cloudHost"] = cloudHost
     }
 
     signingConfigs {
