@@ -338,9 +338,7 @@ void main() {
       'onboarded': true,
       'server': 'https://mail.example.com',
     });
-    final link = Uri.parse(
-      'https://in.postsink.com/set-password#token=t1',
-    );
+    final link = Uri.parse('https://in.postsink.com/set-password#token=t1');
     links.add(link);
     await tester.pumpAndSettle();
     await tester.enterText(field(0), 'a long password');
@@ -784,10 +782,7 @@ void main() {
     await open(tester, signedIn);
     phone.taps.add((inbox: 'i1', message: 'm-1'));
     await wait(tester);
-    expect(
-      web.loaded.last,
-      'https://in.postsink.com/mail/inbox/i1?m=m-1',
-    );
+    expect(web.loaded.last, 'https://in.postsink.com/mail/inbox/i1?m=m-1');
     // Nothing that isn't an id gets into the address.
     phone.taps.add((inbox: '../settings', message: 'm-1'));
     await wait(tester);
