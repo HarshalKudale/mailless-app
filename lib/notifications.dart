@@ -1,4 +1,4 @@
-/// What this phone wants to hear about, and telling the server in use so: MailLess
+/// What this phone wants to hear about, and telling the server in use so: PostSink
 /// Cloud, or your own, whichever you are signed in to. A server with the
 /// Firebase secret set sends them; one without sends nothing.
 library;

@@ -3,19 +3,19 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mailless/api.dart';
-import 'package:mailless/device.dart';
-import 'package:mailless/firebase_config.dart';
-import 'package:mailless/main.dart';
-import 'package:mailless/push.dart';
-import 'package:mailless/server.dart';
+import 'package:postsink/api.dart';
+import 'package:postsink/device.dart';
+import 'package:postsink/firebase_config.dart';
+import 'package:postsink/main.dart';
+import 'package:postsink/push.dart';
+import 'package:postsink/server.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
 import 'fake_web_view.dart';
 
-/// MailLess Cloud, in a build that has one.
+/// PostSink Cloud, in a build that has one.
 final cloud = Uri.parse('https://mailless.harshalkudale.com');
 
 const _session =
@@ -23,7 +23,7 @@ const _session =
 
 Object _json(FirebaseConfig c) => jsonDecode(c.toJson());
 
-/// MailLess Cloud at one address, an instance of your own at any other.
+/// PostSink Cloud at one address, an instance of your own at any other.
 class _Servers {
   /// Each request, as "METHOD url body".
   final asked = <String>[];
@@ -173,7 +173,7 @@ void main() {
     SharedPreferences.setMockInitialValues(stored);
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
-      MailLessApp(
+      PostSinkApp(
         prefs: prefs,
         links: links.stream,
         push: phone,
@@ -222,7 +222,7 @@ void main() {
   ) async {
     await open(tester);
     await press(tester, 'Skip');
-    await press(tester, 'MailLess Cloud');
+    await press(tester, 'PostSink Cloud');
     expect(find.text('Get your inbox address'), findsNothing);
     expect(find.text('Email me a link'), findsOneWidget);
   });
@@ -244,7 +244,7 @@ void main() {
     SharedPreferences.setMockInitialValues({'onboarded': true});
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
-      MailLessApp(
+      PostSinkApp(
         prefs: prefs,
         links: links.stream,
         push: phone,
@@ -375,7 +375,7 @@ void main() {
 
     web.moveTo('https://mail.example.com/login');
     await tester.pumpAndSettle();
-    await press(tester, 'Use MailLess Cloud');
+    await press(tester, 'Use PostSink Cloud');
     expect(prefs.getString('server'), null);
     expect(find.text('Welcome back.'), findsOneWidget);
   });
@@ -445,7 +445,7 @@ void main() {
     });
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
-      MailLessApp(
+      PostSinkApp(
         prefs: prefs,
         links: links.stream,
         push: phone,
@@ -467,7 +467,7 @@ void main() {
     });
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
-      MailLessApp(
+      PostSinkApp(
         prefs: prefs,
         links: links.stream,
         push: phone,
@@ -543,7 +543,7 @@ void main() {
       ..built = true
       ..permitted = true;
     final prefs = await open(tester, signedIn);
-    web.post('MailLessAppSettings', 'open');
+    web.post('PostSinkAppSettings', 'open');
     await wait(tester);
     expect(find.text('App settings'), findsOneWidget);
     expect(find.text('9.9.9'), findsOneWidget);
@@ -558,6 +558,16 @@ void main() {
     );
   });
 
+  testWidgets('App settings, from a server from before the rename', (
+    tester,
+  ) async {
+    phone.built = true;
+    await open(tester, signedIn);
+    web.post('MailLessAppSettings', 'open');
+    await wait(tester);
+    expect(find.text('App settings'), findsOneWidget);
+  });
+
   testWidgets('App settings on your own server, and changing server', (
     tester,
   ) async {
@@ -567,7 +577,7 @@ void main() {
       ...signedIn,
       'server': 'https://mail.example.com',
     });
-    web.post('MailLessAppSettings', 'open');
+    web.post('PostSinkAppSettings', 'open');
     await wait(tester);
     // It says what that server is missing, rather than leaving it a mystery.
     expect(find.text('Not set up on your server'), findsOneWidget);
@@ -604,7 +614,7 @@ void main() {
     expect(web.loaded.last, '$own/mail/inbox/i1?m=m-1');
 
     // Settings lists its inboxes, and says what the app does.
-    web.post('MailLessAppSettings', 'open');
+    web.post('PostSinkAppSettings', 'open');
     await wait(tester);
     expect(find.text('New messages'), findsOneWidget);
     expect(find.text('Billing worker'), findsOneWidget);
@@ -629,7 +639,7 @@ void main() {
       ..permitted = true;
     final prefs = await open(tester, {...signedIn, 'server': own});
     expect(prefs.getString('push_origin'), own);
-    web.post('MailLessAppSettings', 'open');
+    web.post('PostSinkAppSettings', 'open');
     await wait(tester);
     await press(tester, 'Change');
     // The old server, not the new one, hears that the phone has gone.
@@ -690,7 +700,7 @@ void main() {
     expect(phone.restarts, 1);
   });
 
-  testWidgets('moving from MailLess Cloud to your own takes its project', (
+  testWidgets('moving from PostSink Cloud to your own takes its project', (
     tester,
   ) async {
     phone
@@ -726,21 +736,21 @@ void main() {
     expect(phone.restarts, 0);
   });
 
-  testWidgets('a build without MailLess Cloud goes to your own server', (
+  testWidgets('a build without PostSink Cloud goes to your own server', (
     tester,
   ) async {
     await open(tester, const {}, null, false);
     await press(tester, 'Skip');
-    expect(find.text('Connect your MailLess.'), findsOneWidget);
-    expect(find.text('MailLess Cloud'), findsNothing);
+    expect(find.text('Connect your PostSink.'), findsOneWidget);
+    expect(find.text('PostSink Cloud'), findsNothing);
     expect(find.text('I already have an account'), findsNothing);
     await press(tester, 'Use self deployed');
     expect(find.text('Self deployed'), findsOneWidget);
-    expect(find.text('Use MailLess Cloud'), findsNothing);
+    expect(find.text('Use PostSink Cloud'), findsNothing);
     expect(servers.asked, isEmpty);
   });
 
-  testWidgets('a build without MailLess Cloud signs in to your own', (
+  testWidgets('a build without PostSink Cloud signs in to your own', (
     tester,
   ) async {
     final prefs = await open(
@@ -750,18 +760,18 @@ void main() {
       false,
     );
     expect(find.text('Continue with Google'), findsNothing);
-    expect(find.text('Use MailLess Cloud'), findsNothing);
+    expect(find.text('Use PostSink Cloud'), findsNothing);
     expect(prefs.getString('server'), own);
   });
 
-  testWidgets('a build without MailLess Cloud does not sign in to one', (
+  testWidgets('a build without PostSink Cloud does not sign in to one', (
     tester,
   ) async {
     servers.own = 'accounts';
     await open(tester, {'onboarded': true, 'server': own}, null, false);
     expect(find.text('Continue with Google'), findsNothing);
     expect(
-      find.textContaining('That is a MailLess Cloud address'),
+      find.textContaining('That is a PostSink Cloud address'),
       findsOneWidget,
     );
   });
@@ -769,11 +779,11 @@ void main() {
   testWidgets('an old install without a saved address starts over there', (
     tester,
   ) async {
-    // It was signed in to MailLess Cloud, which this build doesn't have.
+    // It was signed in to PostSink Cloud, which this build doesn't have.
     await open(tester, signedIn, null, false);
     expect(find.text('Every form lands in one inbox.'), findsOneWidget);
     await press(tester, 'Skip');
-    expect(find.text('Connect your MailLess.'), findsOneWidget);
+    expect(find.text('Connect your PostSink.'), findsOneWidget);
     expect(web.loaded, isEmpty);
   });
 
@@ -811,7 +821,7 @@ void main() {
                   check: (_) async {
                     if (!answers) {
                       throw ApiError(
-                        'That address didn\'t answer like a MailLess instance.',
+                        'That address didn\'t answer like a PostSink instance.',
                       );
                     }
                   },

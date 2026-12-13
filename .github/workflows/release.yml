@@ -59,9 +59,9 @@ jobs:
         env:
           CLOUD_URL: ${{ vars.CLOUD_URL }}
         run: |
-          # MailLess Cloud is in the app only if the repository variable CLOUD_URL says where it is.
-          # A fork without it builds an app for your own MailLess, with no cloud and no Google sign-in.
-          if [[ -z "$CLOUD_URL" ]]; then echo "::warning::No CLOUD_URL variable, so this build has no MailLess Cloud"; fi
+          # PostSink Cloud is in the app only if the repository variable CLOUD_URL says where it is.
+          # A fork without it builds an app for your own PostSink, with no cloud and no Google sign-in.
+          if [[ -z "$CLOUD_URL" ]]; then echo "::warning::No CLOUD_URL variable, so this build has no PostSink Cloud"; fi
           # Android only installs an update with a higher build number. All the APKs
           # share one, so a phone can move between the universal and per-CPU files.
           flags=(--release --build-name "${VERSION#v}" --build-number "$GITHUB_RUN_NUMBER"
@@ -74,9 +74,9 @@ jobs:
         run: |
           mkdir dist
           out=build/app/outputs/flutter-apk
-          cp "$out/app-release.apk" "dist/mailless-$VERSION-universal.apk"
+          cp "$out/app-release.apk" "dist/postsink-$VERSION-universal.apk"
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            cp "$out/app-$abi-release.apk" "dist/mailless-$VERSION-$abi.apk"
+            cp "$out/app-$abi-release.apk" "dist/postsink-$VERSION-$abi.apk"
           done
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           for apk in dist/*.apk; do
@@ -90,7 +90,7 @@ jobs:
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v7
         with:
-          name: mailless-test
+          name: postsink-test
           path: dist/*
 
       - name: Publish
@@ -99,10 +99,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > notes.md <<NOTES
-          **Which file?** Most phones and tablets: \`mailless-$GITHUB_REF_NAME-arm64-v8a.apk\`.
-          Not sure: \`mailless-$GITHUB_REF_NAME-universal.apk\` (larger, works on all of them).
+          **Which file?** Most phones and tablets: \`postsink-$GITHUB_REF_NAME-arm64-v8a.apk\`.
+          Not sure: \`postsink-$GITHUB_REF_NAME-universal.apk\` (larger, works on all of them).
 
-          Sign in to MailLess Cloud, or to your own [MailLess](https://github.com/HarshalKudale/mailless) instance.
+          Sign in to PostSink Cloud, or to your own [PostSink](https://github.com/HarshalKudale/mailless) instance.
 
           Coming from 0.2 or earlier? This installs as a new app. Uninstall the old one.
           NOTES

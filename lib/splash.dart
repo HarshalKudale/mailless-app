@@ -31,7 +31,7 @@ class SplashBody extends StatelessWidget {
               after: 150,
               child: Column(
                 children: [
-                  Text('MailLess', style: headline(context, 32)),
+                  Text('PostSink', style: headline(context, 32)),
                   const SizedBox(height: 8),
                   Text(
                     'Your mail keeps arriving.',

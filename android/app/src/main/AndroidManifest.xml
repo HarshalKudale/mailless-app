@@ -6,9 +6,9 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
-        android:label="MailLess"
+        android:label="PostSink"
         android:allowBackup="false"
-        android:name=".MailLessApplication"
+        android:name=".PostSinkApplication"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">
         <activity
@@ -32,7 +32,7 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- The emailed set-password link. MailLess Cloud vouches for the app in
+            <!-- The emailed set-password link. PostSink Cloud vouches for the app in
                  /.well-known/assetlinks.json, so only the released, signed app gets it. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
@@ -43,7 +43,7 @@
             <!-- app_links reads links; Flutter must not also treat them as screens. -->
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
         </activity>
-        <!-- Firebase starts in MailLessApplication, with the project a server asked for if it did, so the provider that
+        <!-- Firebase starts in PostSinkApplication, with the project a server asked for if it did, so the provider that
              would start it first with the built-in one is left out. -->
         <provider
             android:name="com.google.firebase.provider.FirebaseInitProvider"
@@ -51,7 +51,7 @@
             tools:node="remove"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
-        <!-- No Firebase token is made until the app asks for one, which is only on MailLess Cloud with
+        <!-- No Firebase token is made until the app asks for one, which is only on PostSink Cloud with
              notifications allowed. -->
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false"/>
         <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_notification"/>
@@ -66,7 +66,7 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
-        <!-- Email links and links that leave MailLess. -->
+        <!-- Email links and links that leave PostSink. -->
         <intent>
             <action android:name="android.intent.action.SENDTO"/>
             <data android:scheme="mailto"/>

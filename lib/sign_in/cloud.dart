@@ -1,4 +1,4 @@
-/// Signing in to MailLess Cloud: Google, or an address and password.
+/// Signing in to PostSink Cloud: Google, or an address and password.
 library;
 
 import 'package:google_sign_in/google_sign_in.dart';

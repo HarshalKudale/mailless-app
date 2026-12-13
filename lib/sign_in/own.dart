@@ -20,7 +20,7 @@ class OwnSignIn extends StatefulWidget {
     this.cloud = true,
   });
 
-  /// Whether this build has a MailLess Cloud. Without one, an address that
+  /// Whether this build has a PostSink Cloud. Without one, an address that
   /// turns out to be one is not signed in to, so there is no Google here.
   final bool cloud;
 
@@ -28,7 +28,7 @@ class OwnSignIn extends StatefulWidget {
   final AskGoogle google;
   final Future<void> Function(List<String> cookies) onSignedIn;
 
-  /// The way back to MailLess Cloud. Null in a build that has none.
+  /// The way back to PostSink Cloud. Null in a build that has none.
   final Widget? footer;
 
   @override
@@ -136,8 +136,8 @@ class _OwnSignInState extends State<OwnSignIn> with Sending {
       Mode.accounts when !widget.cloud => NoAnswerScreen(
         host: host,
         message:
-            'That is a MailLess Cloud address. This app connects to your own '
-            'MailLess.',
+            'That is a PostSink Cloud address. This app connects to your own '
+            'PostSink.',
         busy: busy,
         onRetry: _ask,
         footer: widget.footer,

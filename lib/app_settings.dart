@@ -38,7 +38,7 @@ enum _State {
   /// Your own server hasn't been given its Firebase key.
   unconfigured,
 
-  /// They can't be set up right now: not reached, or MailLess Cloud isn't
+  /// They can't be set up right now: not reached, or PostSink Cloud isn't
   /// sending.
   unavailable,
 
@@ -142,7 +142,7 @@ class _AppSettingsState extends State<AppSettings> with WidgetsBindingObserver {
         ..showSnackBar(
           const SnackBar(
             content: Text(
-              'Kept on this phone. It takes effect once MailLess is reached.',
+              'Kept on this phone. It takes effect once PostSink is reached.',
             ),
           ),
         );
@@ -198,7 +198,7 @@ class _AppSettingsState extends State<AppSettings> with WidgetsBindingObserver {
                     _State.blocked => [
                       _Row(
                         'Notifications are off',
-                        text: 'Android isn\'t showing them for MailLess.',
+                        text: 'Android isn\'t showing them for PostSink.',
                         trailing: const _Link('Turn on'),
                         onTap: _allow,
                       ),
@@ -258,7 +258,7 @@ class _AppSettingsState extends State<AppSettings> with WidgetsBindingObserver {
                   _Row(
                     'Server',
                     text:
-                        '${widget.cloud ? 'MailLess Cloud' : widget.home.host}'
+                        '${widget.cloud ? 'PostSink Cloud' : widget.home.host}'
                         ' · Change signs you out',
                     trailing: const _Link('Change'),
                     onTap: widget.onChangeServer,

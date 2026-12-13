@@ -4,8 +4,8 @@ library;
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
-const cookieChannel = MethodChannel('mailless/cookies');
-const appChannel = MethodChannel('mailless/app');
+const cookieChannel = MethodChannel('postsink/cookies');
+const appChannel = MethodChannel('postsink/app');
 
 /// Gives the web view the session a native screen got. The headers go to
 /// Android's cookie store unchanged, so the session stays out of reach of the

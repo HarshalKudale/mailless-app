@@ -60,7 +60,7 @@ android {
 }
 
 dependencies {
-    // MailLessApplication starts Firebase itself. The version is the one firebase_core uses.
+    // PostSinkApplication starts Firebase itself. The version is the one firebase_core uses.
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-common")
 }

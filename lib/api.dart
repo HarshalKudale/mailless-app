@@ -1,5 +1,5 @@
 /// The handful of server routes the app calls itself: signing someone in, and
-/// the phone's notifications (the same on MailLess Cloud and on your own). Everything else is the website's business.
+/// the phone's notifications (the same on PostSink Cloud and on your own). Everything else is the website's business.
 library;
 
 import 'dart:async';
@@ -89,7 +89,7 @@ enum Mode {
   /// Behind Cloudflare Access, whose sign-in is a web page of Cloudflare's.
   access,
 
-  /// Accounts: MailLess Cloud.
+  /// Accounts: PostSink Cloud.
   accounts,
 }
 
@@ -143,7 +143,7 @@ class Api {
     }
   }
 
-  /// Throws if the address doesn't answer as a MailLess.
+  /// Throws if the address doesn't answer as a PostSink.
   Future<ServerInfo> info() async {
     final reply = await _ask('GET', '/api/admin/session');
     final to = Uri.tryParse(reply.location ?? '');
@@ -155,9 +155,9 @@ class Api {
     final body = reply.body;
     final mode = Mode.values.asNameMap()[body?['mode']];
     if (mode == null || body?['version'] is! String) {
-      throw ApiError('That address didn\'t answer like a MailLess instance.');
+      throw ApiError('That address didn\'t answer like a PostSink instance.');
     }
-    // Your own instance says so at the top, MailLess Cloud with its other facts.
+    // Your own instance says so at the top, PostSink Cloud with its other facts.
     final extra = body?['extension'];
     final sends = body?['push'] == true;
     final project = FirebaseConfig.from(body?['push_config']);
@@ -216,7 +216,7 @@ class Api {
   Future<void> forgetDevice(String token) async =>
       _answered(await _ask('POST', '/api/push/forget', {'token': token}));
 
-  // MailLess Cloud.
+  // PostSink Cloud.
   Future<List<String>> emailSignIn(String email, String password) =>
       _post('/api/auth/email/login', {'email': email, 'password': password});
 

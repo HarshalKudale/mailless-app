@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mailless/api.dart';
-import 'package:mailless/firebase_config.dart';
+import 'package:postsink/api.dart';
+import 'package:postsink/firebase_config.dart';
 
 const _project = {
   'apiKey': 'AIzaKey',
@@ -39,7 +39,7 @@ void main() {
   ).info();
 
   test(
-    'a server names its project at the top, or MailLess Cloud among its facts',
+    'a server names its project at the top, or PostSink Cloud among its facts',
     () async {
       final own = await info({
         'mode': 'password',
