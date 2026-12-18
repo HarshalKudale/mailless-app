@@ -30,7 +30,7 @@ val cloudHost: String = ((project.findProperty("dart-defines") as String?) ?: ""
     ?: "cloud.invalid"
 
 android {
-    namespace = "com.hkware.postsink"
+    namespace = "com.postsink.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -40,7 +40,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.hkware.postsink"
+        applicationId = "com.postsink.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

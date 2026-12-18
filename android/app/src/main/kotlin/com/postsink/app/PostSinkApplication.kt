@@ -1,4 +1,4 @@
-package com.hkware.postsink
+package com.postsink.app
 
 import android.app.Application
 import android.content.Context
