@@ -8,9 +8,14 @@ anything new in it, comes from the server you signed in to, so the app doesn't n
 
 ## Install (Android)
 
-Download an APK from the [latest release](https://github.com/PostSink/postsink-app/releases/latest) and open it on your
-phone. Android asks you to allow installs from your browser the first time. Most phones want the `arm64-v8a` file; the
-`universal` one works on all of them.
+The app will be on **Google Play (coming soon)**. Until then, and after, the APKs on GitHub work too: download one from the
+[latest release](https://github.com/PostSink/postsink-app/releases/latest) and open it on your phone. Android asks you to
+allow installs from your browser the first time. Most phones want the `arm64-v8a` file; the `universal` one works on all of
+them.
+
+The Google Play app and the APKs are the same app but signed with different keys, so Android won't update one with the
+other. Pick one. The app's package name is `com.postsink.app` (earlier versions used `com.hkware.postsink`, which installs
+beside the new one: uninstall it).
 
 ## Signing in
 
@@ -45,8 +50,9 @@ on screen, Android shows none.
 The app starts Firebase with one of two projects:
 
 - **The one it was built with**: `android/app/google-services.json`, from your Firebase project's Android app
-  (`com.hkware.postsink`). It is not kept in git; the release workflow writes it from the `GOOGLE_SERVICES_JSON` secret, and
-  without that secret warns and builds without it.
+  (`com.postsink.app`). It is not kept in git; the release workflow writes it from the `GOOGLE_SERVICES_JSON` secret, and
+  without that secret warns and builds without it. The Firebase project needs an Android app named `com.postsink.app`; one
+  added for the old `com.hkware.postsink` does not match, so add a new one and put its `google-services.json` in the secret.
 - **The one the server names**: a server that sends notifications can also say which Firebase project to use, as its
   `push_config` (the four values `apiKey`, `appId`, `messagingSenderId`, `projectId` of that project's Android app, which
   are not secret). Connecting to such a server, the app keeps them, **restarts**, and from then on uses them in place of the
@@ -62,7 +68,7 @@ project**, since a token only works with the project that made it. So:
   self-hosted Worker, and that one build is sent notifications by both. (Name the project on a Worker, and the app uses that
   instead, which is what you want for testing another one.)
 - **Someone using the published app with their own deployment**: make a Firebase project, add an Android app
-  `com.hkware.postsink` to it, and give your Worker the service account key and `FCM_CLIENT_CONFIG`. Nothing is built.
+  `com.postsink.app` to it, and give your Worker the service account key and `FCM_CLIENT_CONFIG`. Nothing is built.
 - **Someone building the app from source**: either of those, or bake your own `google-services.json` in.
 - Without the file or a server that names a project the app has no notifications; without the secret the server sends none,
   and App settings says which half is missing.
@@ -84,6 +90,7 @@ With Flutter 3.50.1:
 flutter pub get
 flutter run                  # on a connected phone or emulator
 flutter build apk --release  # build/app/outputs/flutter-apk/app-release.apk
+flutter build appbundle --release  # build/app/outputs/bundle/release/app-release.aab, for Google Play
 ```
 
 A local release build is signed with the debug key, so it can't be installed over a downloaded release (or the other way
@@ -91,7 +98,7 @@ round) without uninstalling first.
 
 ## Release it
 
-Push a version tag. The [release workflow](.github/workflows/release.yml) tests, builds, signs and publishes the APKs:
+Push a version tag. The [release workflow](.github/workflows/release.yml) tests, builds, signs and publishes the APKs and the app bundle (`.aab`):
 
 ```bash
 git tag v0.4.0 && git push origin v0.4.0
@@ -110,13 +117,14 @@ gh variable set CLOUD_URL --body https://in.postsink.com
 That one variable is the only place the address lives. The emailed set-password link opens the app for the same host: Gradle reads
 it from the `CLOUD_URL` the build is given and fills it into the manifest. Without a `CLOUD_URL` that link is not claimed by the app.
 
-To try a build first, run the same workflow by hand (`gh workflow run release.yml`). It signs the APKs with the release key
-and keeps them with the run, without publishing anything.
+To try a build first, run the same workflow by hand (`gh workflow run release.yml`). It signs the APKs and the bundle with
+the release key and keeps them with the run, without publishing anything.
 
 Google sign-in and the emailed link recognise the app by that key. For another key, change the fingerprint in the service's
-`worker/phone-app.ts` and in its Google *Android* client; a build signed with the debug key gets neither.
+`worker/phone-app.ts` and in its Google *Android* client; a build signed with the debug key gets neither. The app from Google
+Play is signed with Google's own key (below), so its fingerprint needs adding the same way, next to the first one.
 
-It needs two repository secrets: `ANDROID_KEYSTORE_BASE64` (a PKCS12 keystore with the alias `mailless`) and
+The bundle is signed with the same key and the same two secrets, which is the **upload key** for Google Play (below). It needs two repository secrets: `ANDROID_KEYSTORE_BASE64` (a PKCS12 keystore with the alias `mailless`) and
 `ANDROID_KEYSTORE_PASSWORD`, and for notifications `GOOGLE_SERVICES_JSON` (the whole file):
 
 ```bash
@@ -129,6 +137,26 @@ The Android build number is the workflow's run number. Renaming or recreating `r
 refuse an update with a lower number, so add an offset to it if you ever do that.
 
 If you fork this, change the application ID in `android/app/build.gradle.kts` and use your own key.
+
+## Google Play
+
+The workflow builds the bundle; these steps are the owner's, in the [Play Console](https://play.google.com/console):
+
+1. **Create the app** with the package name `com.postsink.app`. It can't be changed afterwards.
+2. **Turn on Play App Signing** (on by default for new apps). The key in `ANDROID_KEYSTORE_BASE64` is then only the *upload
+   key*: Google holds the key that signs what people install. Under *Test and release → App signing*, copy the SHA-1 and
+   SHA-256 of the *app signing key certificate* and add them where the release key's fingerprint is used (Google sign-in's
+   *Android* client and `worker/phone-app.ts`, above). Without that, the Google Play app has no Google sign-in and doesn't
+   claim the emailed set-password link.
+3. **Upload the `.aab`** from a release (or from a manual run of the workflow) to a release in a test track.
+4. **Closed test**: a personal developer account made after November 2023 has to run a closed test with at least 12 testers
+   opted in for 14 days in a row before it can apply for production access. Do this first, then apply for production.
+5. **Store listing**: the privacy policy is `https://postsink.com/privacy`. The *Data safety* form lists: email address
+   (account), message contents (the messages the web view shows and the notification text), and the push token (device or
+   other IDs, used for notifications). The app has no ads or analytics of its own.
+6. **Firebase**: in the Firebase console add an Android app `com.postsink.app` to the project, download its
+   `google-services.json`, and set it as the `GOOGLE_SERVICES_JSON` secret (above). Also add the Play app signing SHA-1
+   there if it asks for one.
 
 ## Tests
 
